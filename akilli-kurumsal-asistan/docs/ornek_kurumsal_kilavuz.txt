@@ -1,0 +1,55 @@
+# Kurumsal VPN Bağlantı Hatası (Hata 720 / 809)
+[KILAVUZ-01] KATEGORI: Ağ
+BELIRTILER: VPN istemcisi bağlanamıyor, zaman aşımı veya sertifika doğrulama hatası veriyor.
+COZUM:
+1. İnternet bağlantınızın aktif olduğunu doğrulayın.
+2. VPN uygulamasını tamamen kapatıp yönetici olarak yeniden başlatın.
+3. Sunucu adresinin "vpn.kurum.local" olduğundan emin olun.
+4. Sorun devam ederse modeminizi yeniden başlatıp tekrar deneyin.
+
+# Wi-Fi Bağlı Ama İnternet Yok / DNS Önbellek Sorunu
+[KILAVUZ-02] KATEGORI: Ağ
+BELIRTILER: Sağ altta sarı ünlem veya dünya simgesi var, kurum içi/dışı sayfalar açılmıyor.
+COZUM:
+1. Wi-Fi bağlantısını kapatıp 10 saniye bekledikten sonra yeniden açın.
+2. Windows arama çubuğuna "cmd" yazıp Komut İstemi'ni açın ve `ipconfig /flushdns` komutunu çalıştırın.
+3. Tarayıcıyı kapatıp yeniden açın.
+
+# Ortak Ağ Yazıcısı Çevrimdışı Hatası
+[KILAVUZ-03] KATEGORI: Donanım
+BELIRTILER: Yazdır komutu verildiğinde belge kuyrukta bekliyor veya yazıcı çevrimdışı görünüyor.
+COZUM:
+1. Yazıcının güç ışığının yandığını ve kağıt tepsisinde kağıt olduğunu kontrol edin.
+2. Bilgisayarınızın misafir ağı yerine kurumsal ağa bağlı olduğundan emin olun.
+3. Denetim Masası > Yazıcılar bölümünden yazdırma kuyruğunu temizleyip tekrar gönderin.
+
+# İç Portal / ERP / OBS 403 Yetki Reddi Hatası
+[KILAVUZ-04] KATEGORI: Yetki
+BELIRTILER: Ekranda "403 Forbidden" veya "Bu sayfaya erişim yetkiniz bulunmamaktadır" uyarısı çıkıyor.
+COZUM:
+1. Tarayıcıda kurumsal hesabınızla oturum açtığınızı doğrulayın.
+2. Tarayıcı önbelleğini temizleyin veya gizli sekmeden giriş yapın.
+3. Modül yetkiniz tanımlanmamışsa destek kaydı açarak birim yöneticinizin onayını iletin.
+
+# Kurumsal E-Posta / Outlook Senkronizasyon Hatası
+[KILAVUZ-05] KATEGORI: Yazılım
+BELIRTILER: Yeni e-postalar düşmüyor, alt çubukta "Bağlantı Kesildi" veya "Çevrimdışı Çalış" yazıyor.
+COZUM:
+1. Outlook üst menüsünden "Gönder/Al" sekmesine tıklayıp "Çevrimdışı Çalış" seçeneğinin aktif olmadığından emin olun.
+2. Uygulamayı kapatıp 15 saniye sonra tekrar açın.
+3. Webmail üzerinden giriş yaparak hesabınızın aktif olduğunu kontrol edin.
+
+# Şifre Süresi Doldu veya Hesap Kilitlendi Prosedürü
+[KILAVUZ-06] KATEGORI: Yetki
+BELIRTILER: Oturum açma ekranında "Hesabınız kilitlendi" veya "Parola süresi doldu" uyarısı.
+COZUM:
+1. 5 kez hatalı giriş yapıldıysa güvenlik kilidinin otomatik açılması için 15 dakika bekleyin.
+2. Şifre yenileme portalından en az 10 karakterli, büyük/küçük harf ve rakam içeren yeni şifre belirleyin.
+
+# Toplantı Uygulaması Kamera veya Mikrofon Çalışmıyor
+[KILAVUZ-07] KATEGORI: Yazılım
+BELIRTILER: Çevrimiçi görüşmede ses gitmiyor veya kamera siyah ekran görünüyor.
+COZUM:
+1. Arka planda kamerayı kullanan başka bir uygulamayı kapatın.
+2. Windows Ayarlar > Gizlilik > Kamera ve Mikrofon izinlerinin açık olduğunu kontrol edin.
+3. Toplantı uygulamasının ses ayarlarından doğru mikrofon cihazını seçin.
