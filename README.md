@@ -2,6 +2,17 @@
 
 Kurumların teknik destek, doküman tabanlı bilgi erişimi (RAG), talep (ticket) takibi ve görsel arıza çözüm süreçlerini tek merkezden yönetmesi için geliştirilen, çok kiracılı (multi-tenant) ve katmanlı güvenliğe sahip yapay zekâ destekli kurumsal asistan uygulaması.
 
+## Faz İlerleme Durumu
+
+- [x] **Faz 0 — İskelet ve Yapılandırma:** Proje dizin yapısı, yapılandırma (`core/config.py`), SQLite veritabanı şeması (`core/database.py`) ve test altyapısı (`tests/conftest.py`).
+- [x] **Faz 1 — Kripto ve İzolasyon:** Zarf şifreleme, parola politikası (`scrypt`), Türkçe normalizasyon, kör indeksleme (HMAC) ve çok kiracılı veri izolasyonu (`core/security.py`, `repositories/tenant_repo.py` — 66 test geçti).
+- [ ] **Faz 2 — Kimlik ve Oturum Yönetimi:** Kullanıcı girişi, oturum yönetimi ve platform veri katmanı (`repositories/platform_repo.py`, `app.py`, `tests/test_auth_and_sessions.py`).
+- [ ] **Faz 3 — RAG ve Bilgi Tabanı:** Kurumsal doküman indeksleme ve bağlamsal arama (`services/rag_service.py`, `tests/test_rag_and_knowledge.py`).
+- [ ] **Faz 4 — AI Motoru:** Yapay zekâ destekli yanıt ve görsel arıza çözüm akışı (`services/ai_service.py`, `tests/test_ai_flow.py`).
+- [ ] **Faz 5 — Ticket Yaşam Döngüsü:** Talep takibi ve bildirim servisi (`services/notify_service.py`, `ui/tickets_view.py`, `tests/test_notify.py`).
+- [ ] **Faz 6 — Arayüz:** Kimlik, asistan, bilgi tabanı ve analitik ekranları (`ui/`, `tests/test_ui_smoke.py`).
+- [ ] **Faz 7 — KVKK ve Operasyon:** Güvenlik ve KVKK dokümantasyonu, yedekleme/anahtar betikleri, Docker ve CI akışı (`docs/`, `scripts/`, `Dockerfile`, `docker-compose.yml`).
+
 ## Temel Özellikler
 
 - **Çok Kiracılı (Multi-Tenant) İzolasyon:** Her kurumun verileri, ayarları ve arama kayıtları kendi kiracı kimliği altında birbirinden izole şekilde tutulur.
@@ -27,7 +38,6 @@ kurumsal-asistan/
 │   ├── docs/                    # Güvenlik mimarisi, KVKK taslağı ve örnek kılavuz
 │   ├── Dockerfile               # Konteyner imaj tanımı
 │   └── docker-compose.yml       # Docker Compose yapılandırması
-├── belgeler/                    # Proje yol haritası ve Gantt şeması (PDF)
 └── fazlar/                      # Geliştirme fazlarına göre ayrılmış modül klasörleri (Faz 0 – Faz 7)
 ```
 
@@ -43,7 +53,7 @@ kurumsal-asistan/
 
 ### 1. Depoyu klonlayın ve uygulama klasörüne geçin
 ```bash
-git clone [https://github.com/aysenurdastan/kurumsal-asistan.git](https://github.com/aysenurdastan/kurumsal-asistan.git)
+git clone https://github.com/aysenurdastan/kurumsal-asistan.git
 cd kurumsal-asistan/akilli-kurumsal-asistan
 ```
 
@@ -75,7 +85,6 @@ pytest -q
 
 ## Dokümantasyon
 
-- `belgeler/` — Proje yol haritası ve Gantt şeması
 - `akilli-kurumsal-asistan/docs/GUVENLIK_MIMARISI.md` — Güvenlik mimarisi
 - `akilli-kurumsal-asistan/docs/KVKK_AYDINLATMA_TASLAGI.md` — KVKK aydınlatma taslağı
 
