@@ -3,7 +3,7 @@
 - **Planlanan Dönem:** 2. Hafta (H2-A)
 - **Kilometre Taşı:** M2
 - **Antigravity Komutu:** `/faz-2`
-- **Durum: Sırada — Yeni sohbette `/faz-2` yazarak başlatılabilir.**
+- **Durum: Tamamlandı (66 passed — Faz 2: 9/9 test hatasız geçti).**
 
 ## İlgili Dosyalar (Yalnızca `akilli-kurumsal-asistan/` Altında)
 
@@ -14,13 +14,13 @@
 
 ## Doğrulama ve Kabul Kriterleri (Görev Listesi)
 
-- [ ] Tek kullanımlık ve süreli (hash'li) davet kodu ile kurum kaydı doğrulanır.
-- [ ] 5 hatalı giriş denemesinde 15 dakika hesap kilidi mekanizması test edilir.
-- [ ] Parola politikası ve eski hash'lerin girişte otomatik yükseltilmesi doğrulanır.
-- [ ] Pasif edilen veya rolü değişen kullanıcının anında oturumdan düşmesi doğrulanır.
+- [x] Tek kullanımlık ve süreli (hash'li) davet kodu ile kurum kaydı doğrulanır.
+- [x] 5 hatalı giriş denemesinde 15 dakika hesap kilidi mekanizması test edilir.
+- [x] Parola politikası ve eski hash'lerin girişte otomatik yükseltilmesi doğrulanır.
+- [x] Pasif edilen veya rolü değişen kullanıcının anında oturumdan düşmesi doğrulanır.
 
 ## Test ve Kapanış Kontrolü
 
-- [ ] `tests/test_auth_and_sessions.py ve tüm test paketi (`pytest -q`)` doğrulandı.
-- [ ] `akilli-kurumsal-asistan` dizininde tam test paketi (`pytest -q`) hatasız geçti.
-- [ ] `ROADMAP.md` ve `README.md` içindeki Faz 2 kutucuğu `[x]` olarak işaretlendi.
+- [x] `tests/test_auth_and_sessions.py ve tüm test paketi (`pytest -q`)` doğrulandı (`9 passed` / toplam `66 passed`).
+- [x] `akilli-kurumsal-asistan` dizininde tam test paketi (`pytest -q`) hatasız geçti.
+- [x] `ROADMAP.md` ve `README.md` içindeki Faz 2 kutucuğu `[x]` olarak işaretlendi.
