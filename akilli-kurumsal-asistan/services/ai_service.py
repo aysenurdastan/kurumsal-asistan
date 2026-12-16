@@ -54,8 +54,8 @@ def _generate(api_key: str, contents: list, config: types.GenerateContentConfig)
 
 def _log_usage(repo: TenantRepository, response, ok: bool = True) -> int:
     usage = getattr(response, "usage_metadata", None) if response is not None else None
-    p_tok = (getattr(usage, "prompt_token_count", 0) or 0) if ok else 0
-    o_tok = (getattr(usage, "candidates_token_count", 0) or 0) if ok else 0
+    p_tok = getattr(usage, "prompt_token_count", 0) or 0
+    o_tok = getattr(usage, "candidates_token_count", 0) or 0
     repo.log_token_usage(GEMINI_MODEL if ok else f"{GEMINI_MODEL} (hata)", p_tok, o_tok, from_cache=False)
     return p_tok + o_tok
 
@@ -180,6 +180,7 @@ def analyze_incident(repo: TenantRepository, image=None, error_text: str = "") -
         thinking_config=types.ThinkingConfig(thinking_budget=0),
     )
 
+    response = None
     try:
         response = _generate(api_key, contents, config)
         raw = getattr(response, "text", None)
@@ -188,7 +189,7 @@ def analyze_incident(repo: TenantRepository, image=None, error_text: str = "") -
         validated = IncidentAnalysisSchema.model_validate_json(raw)
     except Exception as exc:
         logger.warning("AI analizi başarısız: %s", type(exc).__name__)
-        _log_usage(repo, None, ok=False)
+        _log_usage(repo, response, ok=False)
         return _extractive_fallback(filtered, "AI servis bağlantısı veya yanıt biçimi hatası")
 
     result = validated.model_dump()

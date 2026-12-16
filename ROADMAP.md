@@ -19,7 +19,7 @@ Bu dosya projenin 4 haftalık (Faz 0 – Faz 7) genel ilerleme takibini tutar. H
 - [x] **Faz 1 — Güvenlik Çekirdeği** (`1. Hafta / H1-B`) — Detay: [`docs/roadmap/faz-1.md`](docs/roadmap/faz-1.md) | Komut: `/faz-1`
 - [x] **Faz 2 — Kurum, Davet Kodu ve Kimlik** (`2. Hafta / H2-A`) — Detay: [`docs/roadmap/faz-2.md`](docs/roadmap/faz-2.md) | Komut: `/faz-2`
 - [x] **Faz 3 — Bilgi Bankası ve Arama** (`2. Hafta / H2-B`) — Detay: [`docs/roadmap/faz-3.md`](docs/roadmap/faz-3.md) | Komut: `/faz-3`
-- [ ] **Faz 4 — AI Motoru** (`3. Hafta / H3-A`) — Detay: [`docs/roadmap/faz-4.md`](docs/roadmap/faz-4.md) | Komut: `/faz-4`
+- [x] **Faz 4 — AI Motoru** (`3. Hafta / H3-A`) — Detay: [`docs/roadmap/faz-4.md`](docs/roadmap/faz-4.md) | Komut: `/faz-4`
 - [ ] **Faz 5 — Ticket Yaşam Döngüsü** (`3. Hafta / H3-B`) — Detay: [`docs/roadmap/faz-5.md`](docs/roadmap/faz-5.md) | Komut: `/faz-5`
 - [ ] **Faz 6 — Arayüz (UI)** (`4. Hafta / H4-A`) — Detay: [`docs/roadmap/faz-6.md`](docs/roadmap/faz-6.md) | Komut: `/faz-6`
 - [ ] **Faz 7 — KVKK, Docker ve Operasyon** (`4. Hafta / H4-B`) — Detay: [`docs/roadmap/faz-7.md`](docs/roadmap/faz-7.md) | Komut: `/faz-7`
