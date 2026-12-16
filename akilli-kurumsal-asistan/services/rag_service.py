@@ -53,7 +53,7 @@ def _docx_to_text(raw_bytes: bytes) -> str:
 
 def extract_text_from_doc_bytes(filename: str, raw_bytes: bytes) -> tuple[str, str]:
     """PDF, DOCX, TXT ve MD dosyalarından metin çıkarır. Dönüş: (metin, uyarı_mesajı)."""
-    ext = filename.rsplit(".", 1)[-1].lower()
+    ext = filename.rsplit(".", 1)[-1].lower() if "." in filename else ""
     try:
         if ext in ("txt", "md"):
             return _decode_text(raw_bytes), ""
