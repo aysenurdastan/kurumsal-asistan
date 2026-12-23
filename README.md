@@ -10,7 +10,7 @@ Kurumların teknik destek, doküman tabanlı bilgi erişimi (RAG), talep (ticket
 - [x] **Faz 3 — RAG ve Bilgi Tabanı:** Kurumsal doküman indeksleme ve bağlamsal arama (`services/rag_service.py`, `docs/ornek_kurumsal_kilavuz.txt`, `tests/test_rag_and_knowledge.py` — 69 test geçti).
 - [x] **Faz 4 — AI Motoru:** Yapay zekâ destekli yanıt ve görsel arıza çözüm akışı (`services/ai_service.py`, `tests/test_ai_flow.py` — 72 test geçti).
 - [x] **Faz 5 — Ticket Yaşam Döngüsü:** Talep takibi ve bildirim servisi (`services/notify_service.py`, `ui/tickets_view.py`, `tests/test_notify.py`, `tests/test_ticket_lifecycle.py` — 84 test geçti).
-- [ ] **Faz 6 — Arayüz:** Kimlik, asistan, bilgi tabanı ve analitik ekranları (`ui/`, `tests/test_ui_smoke.py`).
+- [x] **Faz 6 — Arayüz:** Kimlik, asistan, bilgi tabanı ve analitik ekranları (`ui/`, `tests/test_ui_smoke.py` — 89 test geçti).
 - [ ] **Faz 7 — KVKK ve Operasyon:** Güvenlik ve KVKK dokümantasyonu, yedekleme/anahtar betikleri, Docker ve CI akışı (`docs/`, `scripts/`, `Dockerfile`, `docker-compose.yml`).
 
 ## Temel Özellikler

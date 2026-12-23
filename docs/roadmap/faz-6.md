@@ -3,7 +3,7 @@
 - **Planlanan Dönem:** 4. Hafta (H4-A)
 - **Kilometre Taşı:** M4
 - **Antigravity Komutu:** `/faz-6`
-- **Durum: Bekliyor — Faz 5 tamamlandıktan sonra `/faz-6` ile başlatılır.**
+- **Durum: Tamamlandı (89 passed — Faz 6: 12/12 arayüz testi hatasız geçti).**
 
 ## İlgili Dosyalar (Yalnızca `akilli-kurumsal-asistan/` Altında)
 
@@ -15,13 +15,13 @@
 
 ## Doğrulama ve Kabul Kriterleri (Görev Listesi)
 
-- [ ] 3 adımlı ana destek/arıza çözüm akışı arayüz üzerinden doğrulanır.
-- [ ] Görsellerde geri döndürülemez siyah kutu sansürü mekanizması test edilir.
-- [ ] Çalışan, Uzman ve Yönetici rol bazlı sekmelerinin doğru yetkilendirme ile açıldığı doğrulanır.
-- [ ] Analitik ekranındaki KPI ve token kullanım raporları doğrulanır.
+- [x] 3 adımlı ana destek/arıza çözüm akışı arayüz üzerinden doğrulanır.
+- [x] Görsellerde geri döndürülemez siyah kutu sansürü mekanizması test edilir.
+- [x] Çalışan, Uzman ve Yönetici rol bazlı sekmelerinin doğru yetkilendirme ile açıldığı doğrulanır.
+- [x] Analitik ekranındaki KPI ve token kullanım raporları doğrulanır.
 
 ## Test ve Kapanış Kontrolü
 
-- [ ] `tests/test_ui_smoke.py ve tüm test paketi (`pytest -q`)` doğrulandı.
-- [ ] `akilli-kurumsal-asistan` dizininde tam test paketi (`pytest -q`) hatasız geçti.
-- [ ] `ROADMAP.md` ve `README.md` içindeki Faz 6 kutucuğu `[x]` olarak işaretlendi.
+- [x] `tests/test_ui_smoke.py ve tüm test paketi (`pytest -q`)` doğrulandı (`12 passed` / toplam `89 passed`).
+- [x] `akilli-kurumsal-asistan` dizininde tam test paketi (`pytest -q`) hatasız geçti (`89 passed`).
+- [x] `ROADMAP.md` ve `README.md` içindeki Faz 6 kutucuğu `[x]` olarak işaretlendi.

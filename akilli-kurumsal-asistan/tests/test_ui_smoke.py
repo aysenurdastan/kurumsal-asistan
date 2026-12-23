@@ -1,6 +1,9 @@
-"""Streamlit AppTest ile arayüz duman testleri (gerçek tarayıcı gerektirmez)."""
+"""Streamlit AppTest ile arayüz duman ve Faz 6 kabul testleri (gerçek tarayıcı gerektirmez)."""
+import io
+import json
 import os
 import pytest
+from PIL import Image
 from streamlit.testing.v1 import AppTest
 
 APP = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "app.py")
@@ -16,6 +19,16 @@ def _login(org, user, pwd):
     return at
 
 
+def _make_exif_png(size=(200, 200), color=(220, 40, 40)) -> bytes:
+    img = Image.new("RGB", size, color)
+    exif = Image.Exif()
+    exif[271] = "TestCamera"
+    exif[315] = "Gizli Kullanici Adi"
+    buf = io.BytesIO()
+    img.save(buf, format="PNG", exif=exif)
+    return buf.getvalue()
+
+
 def test_login_screen_renders_and_rejects_bad_login():
     at = _login("DEMO-KURUM", "calisan1", "yanlis-parola")
     assert not at.exception and any("hatalı" in e.value for e in at.error)
@@ -26,6 +39,51 @@ def test_roles_see_correct_tabs_without_exceptions(user, expected_tabs):
     at = _login("DEMO-KURUM", user, "Demo1234")
     assert not at.exception, [e.value for e in at.exception]
     assert len(at.tabs) >= expected_tabs
+
+
+def test_role_based_tab_labels_and_authorization():
+    from core.config import DB_PATH
+    from repositories.tenant_repo import AuthorizationError, TenantRepository
+
+    emp_at = _login("DEMO-KURUM", "calisan1", "Demo1234")
+    assert not emp_at.exception
+    emp_labels = {t.label for t in emp_at.tabs}
+    assert {"🤖 Asistan", "🎫 Kayıtlarım"}.issubset(emp_labels)
+    assert "📊 Raporlar" not in emp_labels
+    assert "⚙️ Yönetim" not in emp_labels
+    assert "🎫 Uzman Kuyruğu" not in emp_labels
+
+    exp_at = _login("DEMO-KURUM", "uzman1", "Demo1234")
+    assert not exp_at.exception
+    exp_labels = {t.label for t in exp_at.tabs}
+    assert {"🤖 Asistan", "🎫 Uzman Kuyruğu", "📊 Raporlar"}.issubset(exp_labels)
+    assert "⚙️ Yönetim" not in exp_labels
+    assert "📚 Kurumsal Dokümanlar" not in exp_labels
+
+    adm_at = _login("DEMO-KURUM", "yonetici1", "Demo1234")
+    assert not adm_at.exception
+    adm_labels = {t.label for t in adm_at.tabs}
+    assert {
+        "🤖 Asistan",
+        "🎫 Destek Kayıtları",
+        "📊 Raporlar",
+        "⚙️ Yönetim",
+        "📚 Kurumsal Dokümanlar",
+        "🧠 Onay Bekleyen Çözümler",
+        "👥 Personel",
+        "🤖 AI ve Bildirim Ayarları",
+        "🧾 Denetim Kayıtları",
+    }.issubset(adm_labels)
+
+    # Backend RBAC da arayüz yetkilendirmesiyle uyumlu olmalı
+    emp_repo = TenantRepository("DEMO-KURUM", "calisan1", "Çalışan", db_path=DB_PATH)
+    exp_repo = TenantRepository("DEMO-KURUM", "uzman1", "Uzman", db_path=DB_PATH)
+    with pytest.raises(AuthorizationError):
+        emp_repo.get_kpi_stats()
+    with pytest.raises(AuthorizationError):
+        emp_repo.get_audit_logs()
+    with pytest.raises(AuthorizationError):
+        exp_repo.list_pending_knowledge()
 
 
 def test_employee_only_sees_own_tickets_in_ui():
@@ -63,6 +121,166 @@ def test_employee_flow_fallback_solved_closes_ticket_and_escalation_opens_one():
     _btn(at, "Uzmana Aktar").click().run()
     assert not at.exception
     assert repo.get_tickets()[0]["status"] == "Açık"
+
+
+def test_three_step_assistant_validation_guide_and_cache_feedback_invalidation():
+    from core.config import DB_PATH
+    from core.security import compute_query_hash
+    from repositories.tenant_repo import TenantRepository
+
+    at = _login("DEMO-KURUM", "calisan1", "Demo1234")
+    # Adım 1 başlangıç rehberi görünür; boş analiz uyarısı verir
+    initial_md = " ".join(m.value for m in at.markdown)
+    assert "Nasıl Çalışır?" in initial_md and "DEMO-KURUM" in initial_md
+    at.radio[0].set_value("📝 Sadece Hata Metni / Log")
+    at.text_area[0].set_value("   ")
+    _btn(at, "Analiz Et").click().run()
+    assert not at.exception
+    assert any("en az bir görsel" in w.value for w in at.warning)
+
+    # Önbellekten gelen yanıtta 👎 Yetersiz seçilip kapatıldığında cache silinir
+    query = "VPN Hata 809 test onbellek sorgusu"
+    repo = TenantRepository("DEMO-KURUM", "calisan1", "Çalışan", db_path=DB_PATH)
+    ckey = compute_query_hash("DEMO-KURUM", query)
+    cached_payload = json.dumps({
+        "hata_ozeti": "VPN 809 önbellek tespiti",
+        "kategori": "Ağ",
+        "oncelik": "Yüksek",
+        "kilavuz_referansi": "[KILAVUZ-01]",
+        "cozum_adimlari": ["İstemciyi yönetici olarak başlatın."],
+    }, ensure_ascii=False)
+    repo.save_cached_response(ckey, cached_payload)
+
+    at.radio[0].set_value("📝 Sadece Hata Metni / Log")
+    at.text_area[0].set_value(query)
+    _btn(at, "Analiz Et").click().run()
+    assert not at.exception
+    assert any("Önbellek" in s.value for s in at.success)
+
+    fb_radio = next(r for r in at.radio if "faydalı" in r.label.lower())
+    fb_radio.set_value("👎 Yetersiz")
+    _btn(at, "Sorunum Çözüldü").click().run()
+    assert not at.exception
+    assert repo.get_cached_response(ckey) is None
+    newest = repo.get_tickets()[0]
+    assert newest["status"] == "Çözüldü" and newest["resolved_by_ai"] == 1 and newest["user_feedback"] == "down"
+
+
+def test_ui_image_upload_irreversible_black_box_redaction_and_escalation():
+    from core.config import DB_PATH
+    from repositories.tenant_repo import TenantRepository
+
+    at = _login("DEMO-KURUM", "calisan1", "Demo1234")
+    repo = TenantRepository("DEMO-KURUM", "calisan1", "Çalışan", db_path=DB_PATH)
+
+    # Geçersiz görsel reddedilir ve uygulama çökmez
+    at.file_uploader[0].set_value(("sahte.png", b"bu-bir-png-degil", "image/png")).run()
+    assert not at.exception
+    assert any("Geçersiz dosya içeriği" in e.value for e in at.error)
+
+    # EXIF içeren renkli görsel yüklenir; üst/alt şerit ve orta kutu siyah sansür uygulanır
+    raw_png = _make_exif_png(size=(200, 200), color=(220, 40, 40))
+    at.file_uploader[0].set_value(("hata.png", raw_png, "image/png")).run()
+    assert not at.exception
+
+    top_slider = next(s for s in at.slider if "Üst Şerit" in s.label)
+    bot_slider = next(s for s in at.slider if "Alt Şerit" in s.label)
+    box_chk = next(c for c in at.checkbox if "Özel Dikdörtgen Sansür" in c.label)
+    top_slider.set_value(20)
+    bot_slider.set_value(15)
+    box_chk.set_value(True).run()
+    assert not at.exception
+
+    horiz_slider = next(s for s in at.slider if "Yatay Konum" in s.label)
+    vert_slider = next(s for s in at.slider if "Dikey Konum" in s.label)
+    horiz_slider.set_value((25, 75))
+    vert_slider.set_value((35, 65))
+    at.text_area[0].set_value("VPN bağlanmıyor Hata 809 ekran görüntüsü")
+    _btn(at, "Analiz Et").click().run()
+    assert not at.exception and at.session_state["current_img_bytes"]
+
+    _btn(at, "Uzmana Aktar").click().run()
+    assert not at.exception
+    newest = repo.get_tickets()[0]
+    assert newest["has_image"] is True and newest["status"] == "Açık"
+
+    saved_bytes = repo.get_ticket_image(newest["id"])
+    assert saved_bytes is not None
+    saved_img = Image.open(io.BytesIO(saved_bytes))
+    assert len(saved_img.getexif()) == 0
+
+    # Geri döndürülemez siyah kutu kontrolü (JPEG sıkıştırma toleransı ile <15 koyu siyah)
+    for pt in [(100, 10), (100, 190), (100, 100)]:  # üst şerit, alt şerit, orta kutu
+        r, g, b = saved_img.getpixel(pt)
+        assert max(r, g, b) < 15, f"Sansürlenen piksel {pt} siyah değil: {(r, g, b)}"
+
+    # Sansürlenmemiş alan orijinal kırmızı rengini korur
+    ur, ug, ub = saved_img.getpixel((10, 100))
+    assert ur > 170 and ug < 80 and ub < 80
+
+
+def test_analytics_view_kpi_and_token_reports():
+    from core.config import DB_PATH
+    from repositories.tenant_repo import TenantRepository
+
+    admin_repo = TenantRepository("DEMO-KURUM", "yonetici1", "Yönetici", db_path=DB_PATH)
+    admin_repo.log_token_usage("gemini-2.5-flash", 320, 180, from_cache=False)
+    admin_repo.log_token_usage("gemini-2.5-flash", 0, 0, from_cache=True)
+    stats = admin_repo.get_kpi_stats()
+
+    at = _login("DEMO-KURUM", "yonetici1", "Demo1234")
+    assert not at.exception, [e.value for e in at.exception]
+
+    reports_tab = next(t for t in at.tabs if t.label == "📊 Raporlar")
+    metrics = {m.label: m.value for m in reports_tab.metric}
+    assert metrics["Toplam Vaka"] == str(stats["total"])
+    assert metrics["YZ ile Çözülen"] == f"%{stats['ai_rate']}"
+    assert metrics["Açık / İşlemde"] == str(stats["open_tickets"])
+    assert metrics["Ort. Çözüm Süresi"] == f"{stats['avg_resolution_min']} dk"
+    assert metrics["Toplam Token"] == f"{stats['total_tokens']:,}"
+    assert metrics["Önbellek Oranı"] == f"%{stats['cache_hit_rate']}"
+    assert metrics["Ort. Token / API Çağrısı"] == str(stats["avg_tokens_per_api_call"])
+    assert metrics["Geri Bildirim"] == f"👍 {stats['feedback_up']} / 👎 {stats['feedback_down']}"
+
+    assert any("Vaka Özetini CSV İndir" in d.label for d in reports_tab.download_button)
+    assert any("En Sık Başvurulan Kılavuz Maddeleri" in m.value for m in reports_tab.markdown)
+
+
+def test_analytics_empty_org_and_mandatory_gates():
+    from core.config import DB_PATH
+    from repositories.platform_repo import create_invite_code, register_organization
+    from repositories.tenant_repo import TenantRepository
+
+    code = create_invite_code(db_path=DB_PATH)
+    ok, msg = register_organization("BOS-KURUM", "Boş Test Kurumu", code, "bosadmin", "Boş Yönetici", "GucluSifre1", db_path=DB_PATH)
+    assert ok, msg
+
+    # Boş kurumda analitik sekmesi hatasız bilgilendirme mesajı gösterir
+    at_empty = _login("BOS-KURUM", "bosadmin", "GucluSifre1")
+    assert not at_empty.exception
+    reports_tab = next(t for t in at_empty.tabs if t.label == "📊 Raporlar")
+    assert any("Henüz analiz edilecek veri yok" in i.value for i in reports_tab.info)
+
+    # Yeni personel ilk girişte geçici parola değiştirme ve KVKK onay kapılarından geçer
+    bos_repo = TenantRepository("BOS-KURUM", "bosadmin", "Yönetici", db_path=DB_PATH)
+    assert bos_repo.create_user("yeni1", "Yeni Çalışan", "Çalışan", "Gecici1234")[0]
+
+    at_emp = _login("BOS-KURUM", "yeni1", "Gecici1234")
+    assert not at_emp.exception
+    assert any("geçici parolanızı değiştirmeniz" in w.value for w in at_emp.warning)
+    assert len(at_emp.tabs) == 0
+
+    at_emp.text_input[0].set_value("Gecici1234")
+    at_emp.text_input[1].set_value("KaliciSifre1")
+    at_emp.text_input[2].set_value("KaliciSifre1")
+    _btn(at_emp, "Parolayı Güncelle").click().run()
+    assert not at_emp.exception
+    assert any("KVKK Aydınlatma ve Açık Rıza" in m.value for m in at_emp.markdown)
+    assert len(at_emp.tabs) == 0
+
+    _btn(at_emp, "Okudum ve Onaylıyorum").click().run()
+    assert not at_emp.exception
+    assert {t.label for t in at_emp.tabs} == {"🤖 Asistan", "🎫 Kayıtlarım"}
 
 
 def test_deactivated_user_is_logged_out_on_next_run():
