@@ -59,7 +59,11 @@ def render_tickets_tab(user: dict, repo: TenantRepository):
                     new_ass = st.selectbox("Atanan", staff, index=staff.index(cur_ass), key=f"as_{t['id']}")
                     if new_st != t["status"] or new_ass != cur_ass:
                         try:
-                            repo.update_ticket(t["id"], new_status=new_st, assigned_to=new_ass)
+                            repo.update_ticket(
+                                t["id"],
+                                new_status=new_st if new_st != t["status"] else None,
+                                assigned_to=new_ass if new_ass != cur_ass else None,
+                            )
                             st.rerun()
                         except (ValueError, LookupError) as exc:
                             st.error(str(exc))

@@ -10,8 +10,8 @@ Bu dosya projenin 4 haftalık (Faz 0 – Faz 7) genel ilerleme takibini tutar. H
 | :--- | :--- | :--- | :--- |
 | **M1** | 1. Hafta Sonu | Şema ve güvenlik testleri geçer (Faz 0 + Faz 1) | [x] Tamamlandı |
 | **M2** | 2. Hafta Sonu | Kurum kaydı ve şifreli arama çalışır (Faz 2 + Faz 3) | [x] Tamamlandı |
-| **M3** | 3. Hafta Sonu | Yapay zekâ ve kayıt akışı uçtan uca çalışır (Faz 4 + Faz 5) | [ ] Sırada |
-| **M4** | 4. Hafta Sonu | Teslim ve demo (Faz 6 + Faz 7) | [ ] Bekliyor |
+| **M3** | 3. Hafta Sonu | Yapay zekâ ve kayıt akışı uçtan uca çalışır (Faz 4 + Faz 5) | [x] Tamamlandı |
+| **M4** | 4. Hafta Sonu | Teslim ve demo (Faz 6 + Faz 7) | [ ] Sırada |
 
 ## Faz Takip Listesi (Faz 0 – Faz 7)
 
@@ -20,7 +20,7 @@ Bu dosya projenin 4 haftalık (Faz 0 – Faz 7) genel ilerleme takibini tutar. H
 - [x] **Faz 2 — Kurum, Davet Kodu ve Kimlik** (`2. Hafta / H2-A`) — Detay: [`docs/roadmap/faz-2.md`](docs/roadmap/faz-2.md) | Komut: `/faz-2`
 - [x] **Faz 3 — Bilgi Bankası ve Arama** (`2. Hafta / H2-B`) — Detay: [`docs/roadmap/faz-3.md`](docs/roadmap/faz-3.md) | Komut: `/faz-3`
 - [x] **Faz 4 — AI Motoru** (`3. Hafta / H3-A`) — Detay: [`docs/roadmap/faz-4.md`](docs/roadmap/faz-4.md) | Komut: `/faz-4`
-- [ ] **Faz 5 — Ticket Yaşam Döngüsü** (`3. Hafta / H3-B`) — Detay: [`docs/roadmap/faz-5.md`](docs/roadmap/faz-5.md) | Komut: `/faz-5`
+- [x] **Faz 5 — Ticket Yaşam Döngüsü** (`3. Hafta / H3-B`) — Detay: [`docs/roadmap/faz-5.md`](docs/roadmap/faz-5.md) | Komut: `/faz-5`
 - [ ] **Faz 6 — Arayüz (UI)** (`4. Hafta / H4-A`) — Detay: [`docs/roadmap/faz-6.md`](docs/roadmap/faz-6.md) | Komut: `/faz-6`
 - [ ] **Faz 7 — KVKK, Docker ve Operasyon** (`4. Hafta / H4-B`) — Detay: [`docs/roadmap/faz-7.md`](docs/roadmap/faz-7.md) | Komut: `/faz-7`
 

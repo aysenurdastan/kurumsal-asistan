@@ -13,7 +13,7 @@ logger = logging.getLogger("kurumsal_asistan.notify")
 def _is_blocked_ip(ip_str: str) -> bool:
     ip = ipaddress.ip_address(ip_str)
     return (
-        ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved
+        not ip.is_global or ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved
         or ip.is_multicast or ip.is_unspecified
     )
 
@@ -50,8 +50,11 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
 
 
 def send_webhook(url: str, text: str, timeout: float = 5.0) -> bool:
+    url = (url or "").strip()
+    if not url:
+        return False
     ok, _ = validate_webhook_url(url)
-    if not ok or not url:
+    if not ok:
         return False
     try:
         req = urllib.request.Request(
@@ -69,6 +72,7 @@ def send_webhook(url: str, text: str, timeout: float = 5.0) -> bool:
 
 
 def notify_ticket_created(webhook_url: str, org_id: str, ticket_id: int, priority: str, category: str) -> bool:
+    webhook_url = (webhook_url or "").strip()
     if not webhook_url:
         return False
     text = f"🎫 [{org_id}] Yeni destek kaydı #{ticket_id} — Öncelik: {priority} — Kategori: {category}"
