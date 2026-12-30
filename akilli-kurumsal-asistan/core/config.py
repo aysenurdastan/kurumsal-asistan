@@ -68,7 +68,14 @@ def _int_env(name: str, default: int) -> int:
         return default
 
 
-DEBUG_MODE = os.getenv("DEBUG", "false").split("#", 1)[0].strip().lower() in ("1", "true", "yes")
+def _bool_env(name: str, default: bool) -> bool:
+    default_raw = "true" if default else "false"
+    return os.getenv(name, default_raw).split("#", 1)[0].strip().lower() in ("1", "true", "yes")
+
+
+DEBUG_MODE = _bool_env("DEBUG", False)
+REQUIRE_INVITE_CODE = _bool_env("REQUIRE_INVITE_CODE", False)
+ENABLE_DEMO_MODE = _bool_env("ENABLE_DEMO_MODE", True)
 
 # --- AI ---
 GEMINI_MODEL = clean_model_name(os.getenv("GEMINI_MODEL", DEFAULT_GEMINI_MODEL))

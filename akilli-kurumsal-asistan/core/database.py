@@ -193,6 +193,17 @@ def init_schema(db_path: str | None = None):
             )
         """)
 
+        # Tarayıcı yenilemelerinde oturumu koruyan süreli oturum tablosu
+        c.execute("""
+            CREATE TABLE IF NOT EXISTS user_sessions (
+                token TEXT PRIMARY KEY,
+                org_id TEXT,
+                username TEXT,
+                expires_at TEXT,
+                created_at TEXT
+            )
+        """)
+
         c.execute("CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
 
         # v3 → v4 geçiş sütunları
@@ -200,6 +211,7 @@ def init_schema(db_path: str | None = None):
         _ensure_column(c, "users", "kvkk_version", "TEXT DEFAULT ''")
 
         c.execute("CREATE INDEX IF NOT EXISTS idx_users_org ON users(org_id);")
+        c.execute("CREATE INDEX IF NOT EXISTS idx_user_sessions_exp ON user_sessions(expires_at);")
         c.execute("CREATE INDEX IF NOT EXISTS idx_chunks_org ON knowledge_chunks(org_id, source_name);")
         c.execute("CREATE INDEX IF NOT EXISTS idx_chunks_hash ON knowledge_chunks(org_id, content_hash);")
         c.execute("CREATE INDEX IF NOT EXISTS idx_tickets_org ON tickets(org_id, status, created_by);")

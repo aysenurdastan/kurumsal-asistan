@@ -75,6 +75,36 @@ Gerekli anahtarları üretmek için `scripts/generate_master_key.py` betiğini k
 - **Linux / macOS:** `./baslat.sh`
 - **Docker:** `docker compose up --build`
 
+## Canlı Test ve Değerlendirme Rehberi
+
+Uygulama varsayılan olarak **Demo Modu (`ENABLE_DEMO_MODE=true`)** açık şekilde başlar ve ilk çalıştırmada `DEMO-KURUM` çalışma alanını, `demo_kilavuzlar/` altındaki kurumsal kılavuzları ve örnek destek kayıtlarını otomatik olarak hazırlar.
+
+### Hazır Demo Hesapları (`DEMO-KURUM`)
+
+Giriş ekranının altındaki **"🎓 Değerlendirme / Hızlı Demo Girişi"** kartından **parola yazmadan tek tıkla** ("Yönetici Olarak Dene" veya "Çalışan Olarak Dene") giriş yapabilir ya da aşağıdaki bilgileri kullanabilirsiniz:
+
+| Rol | Kurum Kodu | Kullanıcı Adı | Parola | Yetki Kapsamı |
+| :--- | :--- | :--- | :--- | :--- |
+| **Yönetici** | `DEMO-KURUM` | `demo-yonetici` | `Demo2026!` | Kılavuz yükleme, onay kuyruğu, personel/AI ayarları, tüm kayıtlar ve KPI raporları |
+| **Çalışan** | `DEMO-KURUM` | `demo-calisan` | `Demo2026!` | KVKK sansürlü görsel/metin analizi, uzmana aktarım ve kendi destek kayıtları |
+
+### 5 Adımlık Hızlı Test Akışı
+
+1. **Tek Tıkla Demo Girişi veya Yeni Kurum Açılışı:** Giriş ekranından **"Yönetici Olarak Dene"** butonuna tıklayın (veya **"🏢 Yeni Kurum Kaydı"** sekmesinden davet kodu gerekmeden kendi test kurumunuzu oluşturun). Sayfayı yenilediğinizde (`F5`) oturumunuz URL tabanlı süreli oturum anahtarıyla korunur.
+2. **Kurumsal Kılavuzları İnceleme / Yükleme:** **⚙️ Yönetim → 📚 Kurumsal Dokümanlar** sekmesinden hazır yüklenmiş `demo_kilavuzlar/` dokümanlarını görün veya yeni bir `.txt` / `.md` prosedür dosyası yükleyin.
+3. **KVKK Siyah Kutu Sansürleme ve AI Analizi:** **🤖 Asistan** sekmesinde bir hata ekran görüntüsü yükleyin, kişisel veri alanlarını **siyah kutu / şerit sansürleme** kaydırıcılarıyla kapatın veya *"VPN bağlantısında Hata 809 alıyorum"* yazarak **Analiz Et** butonuna basın.
+4. **Uzmana Aktarım ve Kayıt Takibi:** Analiz sonucunu **"Sorunum Çözüldü"** ile kapatın ya da **"Uzmana Aktar"** butonuyla şifreli destek kaydı oluşturup **🎫 Destek Kayıtları / Kayıtlarım** sekmesinden durumu ve yorumları inceleyin.
+5. **Raporlar ve Rol Bazlı Rehber:** **📊 Raporlar** sekmesinden YZ çözüm oranı ve token/önbellek metriklerini kontrol edin; sağdaki **📖 Nasıl Kullanılır?** sekmesinden aktif rolünüze özel adım adım rehberi görüntüleyin.
+
+### GitHub ve Canlı Ortam Kurulum Notları
+
+- **Gizli Anahtarlar ve Veritabanı:** `.env`, `data/*.db` ve `data/.master.key` dosyaları `.gitignore` ile dışlanmıştır; GitHub'a **asla** yüklenmez.
+- **Canlı Ortam Değişkenleri (Streamlit Cloud / Docker / VPS):**
+  - `MASTER_ENCRYPTION_KEYS`: `python scripts/generate_master_key.py` ile üretilen Fernet anahtarı (zorunlu; veritabanından ayrı yedeklenmelidir).
+  - `GEMINI_API_KEY`: Multimodal analiz için Google Gemini API anahtarı (yoksa sistem güvenli ekstraktif kılavuz modunda çalışmaya devam eder).
+  - `ENABLE_DEMO_MODE=true`: Değerlendirme ortamında tek tıkla demo girişini aktif tutar (kapalı kurumsal canlı ortamda `false` yapılabilir).
+  - `REQUIRE_INVITE_CODE=false`: Kurum yöneticilerinin davet kodu olmadan doğrudan kurum kaydı açabilmesini sağlar (kısıtlı mod için `true` yapılabilir).
+
 ## Testleri Çalıştırma
 
 `akilli-kurumsal-asistan` dizininde tüm test paketini çalıştırmak için:

@@ -119,7 +119,7 @@ def test_kvkk_consent_version_bump_reprompts_user_in_ui():
     approve_btn = next(b for b in at.button if "Okudum ve Onaylıyorum" in b.label)
     approve_btn.click().run()
     assert not at.exception
-    assert {t.label for t in at.tabs} == {"🤖 Asistan", "🎫 Kayıtlarım"}
+    assert {t.label for t in at.tabs} == {"🤖 Asistan", "🎫 Kayıtlarım", "📖 Nasıl Kullanılır?"}
 
     fresh = get_active_user("DEMO-KURUM", "kvkkuser", db_path=DB_PATH)
     assert fresh is not None and fresh["kvkk_version"] == KVKK_VERSION and fresh["kvkk_accepted_at"]

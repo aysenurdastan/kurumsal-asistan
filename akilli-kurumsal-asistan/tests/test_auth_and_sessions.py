@@ -8,11 +8,20 @@ from repositories.platform_repo import (
 from repositories.tenant_repo import TenantRepository, AuthorizationError
 
 
-def test_invite_code_is_single_use_and_required(db):
+def test_invite_code_is_single_use_and_optional_by_default(db, monkeypatch):
+    import repositories.platform_repo as platform_repo
+
     code = create_invite_code(db_path=db)
     assert register_organization("ORG-X", "X Kurum", code, "adm", "Adm Min", PWD, db_path=db)[0]
     assert not register_organization("ORG-Y", "Y Kurum", code, "adm", "Adm Min", PWD, db_path=db)[0]      # tek kullanım
     assert not register_organization("ORG-Z", "Z Kurum", "KURUM-2026", "adm", "Adm Min", PWD, db_path=db)[0]
+
+    # REQUIRE_INVITE_CODE=False (varsayılan) iken davet kodu olmadan kayıt açılabilir
+    monkeypatch.setattr(platform_repo, "REQUIRE_INVITE_CODE", False)
+    assert register_organization("ORG-FREE", "Davetsiz Kurum", "", "admfree", "Adm Free", PWD, db_path=db)[0]
+
+    # REQUIRE_INVITE_CODE=True iken boş davet kodu reddedilir
+    monkeypatch.setattr(platform_repo, "REQUIRE_INVITE_CODE", True)
     assert not register_organization("ORG-Q", "Q Kurum", "", "adm", "Adm Min", PWD, db_path=db)[0]
 
 

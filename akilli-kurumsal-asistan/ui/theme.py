@@ -68,7 +68,7 @@ _DARK = {
     "surface_tint": "#172554",
     "border": "#2B3B57",
     "border_soft": "#202E47",
-    "text": "#F1F5F9",
+    "text": "#CBD5E1",
     "text_muted": "#94A3B8",
     "placeholder": "#64748B",
     "primary": "#3B82F6",
@@ -120,6 +120,8 @@ _DARK = {
 
 
 def is_dark_mode() -> bool:
+    if "dark_mode" not in st.session_state:
+        st.session_state["dark_mode"] = st.query_params.get("theme") == "dark"
     return bool(st.session_state.get("dark_mode", False))
 
 
@@ -131,6 +133,7 @@ def render_theme_toggle(key: str = "dark_mode_toggle") -> bool:
     val = st.toggle(label, value=cur, key=key, help=help_text)
     if bool(val) != cur:
         st.session_state["dark_mode"] = bool(val)
+        st.query_params["theme"] = "dark" if bool(val) else "light"
         st.rerun()
     return is_dark_mode()
 
@@ -156,6 +159,252 @@ def inject_theme_css():
     tab_active_text = "#FFFFFF" if dark else p["primary"]
     color_scheme = "dark" if dark else "light"
     btn_sec_bg = p["surface_alt"] if dark else p["surface"]
+
+    dark_overrides = (
+        """
+        /* Koyu tema (Streamlit 1.68) kontrast ve okunabilirlik düzeltmeleri */
+        /* 1. İkincil butonlar (özellikle tooltip sarmalayıcılı Yenile butonu ve üst bar butonları) */
+        button[kind="secondary"],
+        [data-testid="stBaseButton-secondary"],
+        button[data-testid="stBaseButton-secondaryFormSubmit"],
+        button[data-testid="stPopoverButton"],
+        [data-testid="stPopover"] button:not([kind="primary"]):not([data-testid="stBaseButton-primary"]) {
+            min-height: 2.38rem !important;
+            border-radius: 9px !important;
+            font-size: 0.88rem !important;
+            font-weight: 600 !important;
+            padding: 0.35rem 0.78rem !important;
+            white-space: nowrap !important;
+            background: #1e293b !important;
+            background-color: #1e293b !important;
+            border: 1px solid #334155 !important;
+            color: #f8fafc !important;
+        }
+        button[kind="secondary"] p,
+        button[kind="secondary"] span,
+        button[kind="secondary"] div,
+        button[kind="secondary"] svg,
+        [data-testid="stBaseButton-secondary"] p,
+        [data-testid="stBaseButton-secondary"] span,
+        [data-testid="stBaseButton-secondary"] div,
+        [data-testid="stBaseButton-secondary"] svg,
+        button[data-testid="stBaseButton-secondaryFormSubmit"] p,
+        button[data-testid="stBaseButton-secondaryFormSubmit"] span,
+        button[data-testid="stPopoverButton"] p,
+        button[data-testid="stPopoverButton"] span,
+        button[data-testid="stPopoverButton"] svg,
+        [data-testid="stPopover"] button:not([kind="primary"]):not([data-testid="stBaseButton-primary"]) p,
+        [data-testid="stPopover"] button:not([kind="primary"]):not([data-testid="stBaseButton-primary"]) span,
+        [data-testid="stPopover"] button:not([kind="primary"]):not([data-testid="stBaseButton-primary"]) svg {
+            color: #f8fafc !important;
+        }
+        button[kind="secondary"]:hover,
+        button[kind="secondary"]:focus-visible,
+        button[kind="secondary"]:active,
+        [data-testid="stBaseButton-secondary"]:hover,
+        [data-testid="stBaseButton-secondary"]:focus-visible,
+        [data-testid="stBaseButton-secondary"]:active,
+        button[data-testid="stBaseButton-secondaryFormSubmit"]:hover,
+        button[data-testid="stPopoverButton"]:hover,
+        [data-testid="stPopover"] button:not([kind="primary"]):not([data-testid="stBaseButton-primary"]):hover {
+            background: #334155 !important;
+            background-color: #334155 !important;
+            border: 1px solid #334155 !important;
+            color: #f8fafc !important;
+        }
+        button[kind="secondary"]:hover p,
+        button[kind="secondary"]:hover span,
+        [data-testid="stBaseButton-secondary"]:hover p,
+        [data-testid="stBaseButton-secondary"]:hover span {
+            color: #f8fafc !important;
+        }
+
+        /* 2. Metrik kartlarındaki delta rozetleri */
+        [data-testid="stMetricDelta"] {
+            background: rgba(16, 185, 129, 0.16) !important;
+            background-color: rgba(16, 185, 129, 0.16) !important;
+            color: #6ee7b7 !important;
+        }
+        [data-testid="stMetricDelta"] div,
+        [data-testid="stMetricDelta"] span,
+        [data-testid="stMetricDelta"] p,
+        [data-testid="stMetricDelta"] [data-testid="stMarkdownContainer"] p,
+        [data-testid="stMetricDelta"] svg {
+            background: transparent !important;
+            color: #6ee7b7 !important;
+            fill: #6ee7b7 !important;
+        }
+
+        /* 3. Alt başlıklar ve grafik başlıkları (örn. Kategori Dağılımı, Günlük Vaka Trendi) */
+        h1, h2, h3, h4,
+        .stApp h1, .stApp h2, .stApp h3, .stApp h4,
+        [data-testid="stHeading"],
+        [data-testid="stHeading"] *,
+        [data-testid="stHeadingWithActionElements"],
+        [data-testid="stHeadingWithActionElements"] *,
+        [data-heading-text],
+        [data-heading-text] *,
+        [data-testid="stMarkdownContainer"] h1,
+        [data-testid="stMarkdownContainer"] h2,
+        [data-testid="stMarkdownContainer"] h3,
+        [data-testid="stMarkdownContainer"] h4,
+        [data-testid="stMarkdownContainer"] h1 *,
+        [data-testid="stMarkdownContainer"] h2 *,
+        [data-testid="stMarkdownContainer"] h3 *,
+        [data-testid="stMarkdownContainer"] h4 * {
+            color: #f1f5f9 !important;
+        }
+        [data-testid="stPlotlyChart"] .gtitle,
+        [data-testid="stPlotlyChart"] .g-gtitle text,
+        [data-testid="stPlotlyChart"] .xtitle,
+        [data-testid="stPlotlyChart"] .ytitle,
+        [data-testid="stPlotlyChart"] .g-xtitle text,
+        [data-testid="stPlotlyChart"] .g-ytitle text,
+        [data-testid="stPlotlyChart"] .xtick text,
+        [data-testid="stPlotlyChart"] .ytick text,
+        [data-testid="stPlotlyChart"] .legendtext,
+        [data-testid="stPlotlyChart"] .legendtitletext {
+            fill: #f1f5f9 !important;
+            color: #f1f5f9 !important;
+        }
+
+        /* 4. Uyarı kutuları (stAlert + Streamlit 1.68 stAlertContainer iç katman sıfırlaması) */
+        [data-testid="stAlert"] [data-testid="stAlertContainer"],
+        [data-testid="stAlert"] .stAlertContainer,
+        [data-testid="stAlert"] [data-testid^="stAlertContent"],
+        [data-testid="stAlert"] [data-testid^="stNotificationContent"] {
+            background: transparent !important;
+            background-color: transparent !important;
+            border: none !important;
+            box-shadow: none !important;
+            padding: 0 !important;
+        }
+        [data-testid="stAlert"],
+        [data-testid="stAlert"]:has([data-testid="stAlertContentWarning"]),
+        [data-testid="stAlert"]:has([data-testid="stNotificationContentWarning"]) {
+            background: rgba(245, 158, 11, 0.12) !important;
+            background-color: rgba(245, 158, 11, 0.12) !important;
+            border: 1px solid rgba(245, 158, 11, 0.35) !important;
+            color: #fde68a !important;
+        }
+        [data-testid="stAlert"] p,
+        [data-testid="stAlert"] span,
+        [data-testid="stAlert"] strong,
+        [data-testid="stAlert"] b,
+        [data-testid="stAlert"] li,
+        [data-testid="stAlert"] div,
+        [data-testid="stAlert"] [data-testid="stMarkdownContainer"] p,
+        [data-testid="stAlert"]:has([data-testid="stAlertContentWarning"]) code {
+            color: #fde68a !important;
+        }
+        [data-testid="stAlert"]:has([data-testid="stAlertContentWarning"]) code {
+            background-color: rgba(245, 158, 11, 0.18) !important;
+            border-color: rgba(245, 158, 11, 0.35) !important;
+        }
+        [data-testid="stAlert"]:has([data-testid="stAlertContentWarning"]) svg,
+        [data-testid="stAlert"]:has([data-testid="stNotificationContentWarning"]) svg {
+            color: #fde68a !important;
+            fill: #fde68a !important;
+        }
+        [data-testid="stAlert"]:has([data-testid="stAlertContentInfo"]),
+        [data-testid="stAlert"]:has([data-testid="stNotificationContentInfo"]) {
+            background: rgba(59, 130, 246, 0.14) !important;
+            background-color: rgba(59, 130, 246, 0.14) !important;
+            border: 1px solid rgba(59, 130, 246, 0.38) !important;
+            color: #dbeafe !important;
+        }
+        [data-testid="stAlert"]:has([data-testid="stAlertContentInfo"]) p,
+        [data-testid="stAlert"]:has([data-testid="stAlertContentInfo"]) span,
+        [data-testid="stAlert"]:has([data-testid="stAlertContentInfo"]) strong,
+        [data-testid="stAlert"]:has([data-testid="stAlertContentInfo"]) b,
+        [data-testid="stAlert"]:has([data-testid="stAlertContentInfo"]) li,
+        [data-testid="stAlert"]:has([data-testid="stAlertContentInfo"]) div {
+            color: #dbeafe !important;
+        }
+        [data-testid="stAlert"]:has([data-testid="stAlertContentSuccess"]),
+        [data-testid="stAlert"]:has([data-testid="stNotificationContentSuccess"]) {
+            background: rgba(16, 185, 129, 0.14) !important;
+            background-color: rgba(16, 185, 129, 0.14) !important;
+            border: 1px solid rgba(16, 185, 129, 0.38) !important;
+            color: #d1fae5 !important;
+        }
+        [data-testid="stAlert"]:has([data-testid="stAlertContentSuccess"]) p,
+        [data-testid="stAlert"]:has([data-testid="stAlertContentSuccess"]) span,
+        [data-testid="stAlert"]:has([data-testid="stAlertContentSuccess"]) strong,
+        [data-testid="stAlert"]:has([data-testid="stAlertContentSuccess"]) b,
+        [data-testid="stAlert"]:has([data-testid="stAlertContentSuccess"]) li,
+        [data-testid="stAlert"]:has([data-testid="stAlertContentSuccess"]) div {
+            color: #d1fae5 !important;
+        }
+        [data-testid="stAlert"]:has([data-testid="stAlertContentError"]),
+        [data-testid="stAlert"]:has([data-testid="stNotificationContentError"]) {
+            background: rgba(239, 68, 68, 0.14) !important;
+            background-color: rgba(239, 68, 68, 0.14) !important;
+            border: 1px solid rgba(239, 68, 68, 0.38) !important;
+            color: #fecaca !important;
+        }
+        [data-testid="stAlert"]:has([data-testid="stAlertContentError"]) p,
+        [data-testid="stAlert"]:has([data-testid="stAlertContentError"]) span,
+        [data-testid="stAlert"]:has([data-testid="stAlertContentError"]) strong,
+        [data-testid="stAlert"]:has([data-testid="stAlertContentError"]) b,
+        [data-testid="stAlert"]:has([data-testid="stAlertContentError"]) li,
+        [data-testid="stAlert"]:has([data-testid="stAlertContentError"]) div {
+            color: #fecaca !important;
+        }
+
+        /* 5. Koyu temada açılır kutular (beyaz kare ve sert çerçeve düzeltmesi) */
+        [data-testid="stSelectbox"] > div:last-child,
+        [data-testid="stSelectbox"] > div:last-child > div,
+        [data-testid="stMultiSelect"] > div:last-child,
+        [data-testid="stMultiSelect"] > div:last-child > div,
+        [role="combobox"] {
+            background-color: #162032 !important;
+            color: #cbd5e1 !important;
+            border: 1px solid #2b3b57 !important;
+            border-radius: 9px !important;
+        }
+        [data-testid="stSelectbox"] > div:last-child span,
+        [data-testid="stSelectbox"] > div:last-child div,
+        [data-testid="stMultiSelect"] > div:last-child span,
+        [data-testid="stMultiSelect"] > div:last-child div {
+            background-color: transparent !important;
+            color: #cbd5e1 !important;
+            -webkit-text-fill-color: #cbd5e1 !important;
+        }
+        /* Sağdaki ok ikonunu beyaz kare yapmadan yumuşak gri ok olarak göster */
+        [data-testid="stSelectbox"] svg,
+        [data-testid="stMultiSelect"] svg {
+            background-color: transparent !important;
+            color: #94a3b8 !important;
+            fill: currentColor !important;
+        }
+        [data-testid="stSelectbox"] svg rect,
+        [data-testid="stMultiSelect"] svg rect {
+            fill: transparent !important;
+        }
+        /* Açılır menünün parlak beyaz dış çerçevesini kaldır */
+        [data-baseweb="popover"],
+        [data-baseweb="popover"] > div,
+        [role="listbox"],
+        ul[data-baseweb="menu"] {
+            background-color: #162032 !important;
+            border: 1px solid #2b3b57 !important;
+            outline: none !important;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45) !important;
+        }
+        [role="option"] {
+            background-color: #162032 !important;
+            color: #cbd5e1 !important;
+        }
+        [role="option"]:hover,
+        [role="option"][aria-selected="true"] {
+            background-color: #22324f !important;
+            color: #f1f5f9 !important;
+        }
+        """
+        if dark
+        else ""
+    )
 
     st.markdown(
         f"""
@@ -204,7 +453,7 @@ def inject_theme_css():
         section.main > div.block-container {{
             max-width: 1380px !important;
             width: 100% !important;
-            padding-top: 0.9rem !important;
+            padding-top: 4.2rem !important;
             padding-bottom: 2rem !important;
             padding-left: 1.75rem !important;
             padding-right: 1.75rem !important;
@@ -897,6 +1146,8 @@ def inject_theme_css():
         [data-testid="stAlert"]:has([data-testid="stNotificationContentError"]) svg {{
             fill: {p["alert_err_icon"]} !important; color: {p["alert_err_icon"]} !important;
         }}
+
+        {dark_overrides}
 
         /* Mobil / dar ekran uyumu */
         @media (max-width: 900px) {{

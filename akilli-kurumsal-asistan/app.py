@@ -7,16 +7,19 @@ from core import config as app_config
 from core.database import init_schema
 from core.security import master_key_source, safe_html
 from repositories.platform_repo import (
+    delete_user_session,
     get_active_user,
+    get_user_by_session_token,
     purge_expired_data,
     reindex_all_orgs_if_needed,
-    seed_demo_data_if_debug,
+    seed_demo_environment,
 )
 from repositories.tenant_repo import AuthorizationError, TenantRepository
 from ui.analytics_view import render_analytics_tab
 from ui.assistant_view import render_assistant_tab
 from ui.auth_view import render_auth_screen, render_mandatory_gates
 from ui.common import badge, flash, show_flash
+from ui.guide_view import render_guide_tab
 from ui.knowledge_view import render_knowledge_tab
 from ui.theme import APP_SUBTITLE, APP_TITLE, inject_theme_css, render_theme_toggle
 from ui.tickets_view import render_tickets_tab
@@ -33,9 +36,9 @@ st.set_page_config(
 
 @st.cache_resource(show_spinner=False)
 def _bootstrap(db_path: str) -> bool:
-    """Veritabanı başına bir kez: şema, (yalnızca DEBUG) demo veri, arama indeksi geçişi ve süre dolumu temizliği."""
+    """Veritabanı başına bir kez: şema, demo/debug veri, arama indeksi geçişi ve süre dolumu temizliği."""
     init_schema()
-    seed_demo_data_if_debug(app_config.DEBUG_MODE)
+    seed_demo_environment(app_config.ENABLE_DEMO_MODE, include_debug_users=app_config.DEBUG_MODE)
     reindex_all_orgs_if_needed()
     purge_expired_data()
     return True
@@ -43,6 +46,12 @@ def _bootstrap(db_path: str) -> bool:
 
 def _logout(message: str | None = None):
     dark = bool(st.session_state.get("dark_mode", False))
+    sid = st.session_state.get("_sid") or st.query_params.get("sid")
+    if isinstance(sid, list):
+        sid = sid[-1] if sid else None
+    if sid:
+        delete_user_session(str(sid))
+    st.query_params.pop("sid", None)
     st.session_state.clear()
     if dark:
         st.session_state["dark_mode"] = True
@@ -52,11 +61,22 @@ def _logout(message: str | None = None):
 
 
 def _current_user() -> dict | None:
-    """Oturumu her çalıştırmada DB'den yeniden doğrular: pasif/silinen/rolü değişen kullanıcı anında etkilenir."""
+    """Oturumu her çalıştırmada DB'den yeniden doğrular; yenilemede sid token'ı varsa oturumu geri yükler."""
     sess = st.session_state.get("user")
-    if not sess:
-        return None
     now = time.time()
+    if not sess:
+        sid = st.query_params.get("sid")
+        if isinstance(sid, list):
+            sid = sid[-1] if sid else None
+        if sid:
+            restored = get_user_by_session_token(str(sid))
+            if restored is not None:
+                st.session_state["user"] = restored
+                st.session_state["_sid"] = str(sid)
+                st.session_state["_last_active"] = now
+                return restored
+            st.query_params.pop("sid", None)
+        return None
     if now - st.session_state.get("_last_active", now) > app_config.SESSION_TIMEOUT_MIN * 60:
         _logout("Hareketsizlik nedeniyle oturumunuz kapatıldı.")
     fresh = get_active_user(sess["org_id"], sess["username"])
@@ -177,6 +197,13 @@ def _render_top_bar(user: dict, repo: TenantRepository):
     st.markdown('<div class="app-header-line"></div>', unsafe_allow_html=True)
 
 
+def _render_assistant_test_tab(user: dict, repo: TenantRepository):
+    st.info(
+        "🧪 Yönetici/Uzman Test Alanı: Yüklenen kılavuzların yapay zekâ yanıtlarını buradan kontrol edebilirsiniz."
+    )
+    render_assistant_tab(user, repo)
+
+
 def main():
     inject_theme_css()
     _bootstrap(str(app_config.DB_PATH))
@@ -200,25 +227,41 @@ def main():
         )
 
     if user["role"] == "Yönetici":
-        tabs = st.tabs(["🤖 Asistan", "🎫 Destek Kayıtları", "📊 Raporlar", "⚙️ Yönetim"])
+        tabs = st.tabs(
+            [
+                "📋 Destek Kayıtları",
+                "📚 Bilgi Tabanı",
+                "📊 Analitik",
+                "🧪 Asistan Testi",
+                "📖 Nasıl Kullanılır?",
+            ]
+        )
         _safe_tabs = [
-            (tabs[0], render_assistant_tab),
-            (tabs[1], render_tickets_tab),
+            (tabs[0], render_tickets_tab),
+            (tabs[1], render_knowledge_tab),
             (tabs[2], render_analytics_tab),
-            (tabs[3], render_knowledge_tab),
+            (tabs[3], _render_assistant_test_tab),
+            (tabs[4], render_guide_tab),
         ]
     elif user["role"] == "Uzman":
-        tabs = st.tabs(["🤖 Asistan", "🎫 Uzman Kuyruğu", "📊 Raporlar"])
+        tabs = st.tabs(
+            [
+                "📋 Destek Kayıtları",
+                "🧪 Asistan Testi",
+                "📖 Nasıl Kullanılır?",
+            ]
+        )
         _safe_tabs = [
-            (tabs[0], render_assistant_tab),
-            (tabs[1], render_tickets_tab),
-            (tabs[2], render_analytics_tab),
+            (tabs[0], render_tickets_tab),
+            (tabs[1], _render_assistant_test_tab),
+            (tabs[2], render_guide_tab),
         ]
     else:
-        tabs = st.tabs(["🤖 Asistan", "🎫 Kayıtlarım"])
+        tabs = st.tabs(["🤖 Asistan", "📋 Kayıtlarım", "📖 Nasıl Kullanılır?"])
         _safe_tabs = [
             (tabs[0], render_assistant_tab),
             (tabs[1], render_tickets_tab),
+            (tabs[2], render_guide_tab),
         ]
 
     for tab, fn in _safe_tabs:

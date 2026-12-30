@@ -32,9 +32,14 @@ def _make_exif_png(size=(200, 200), color=(220, 40, 40)) -> bytes:
 def test_login_screen_renders_and_rejects_bad_login():
     at = _login("DEMO-KURUM", "calisan1", "yanlis-parola")
     assert not at.exception and any("hatalı" in e.value for e in at.error)
+    auth_md = " ".join(m.value for m in at.markdown)
+    assert "🎓 Değerlendirme & Hızlı Test Rehberi (2 Dakika)" in auth_md
+    assert "Adım 1 (Çalışan)" in auth_md
+    assert "Adım 2 (Yönetici)" in auth_md
+    assert "Adım 3 (Test & Kurum Kaydı)" in auth_md
 
 
-@pytest.mark.parametrize("user,expected_tabs", [("calisan1", 2), ("uzman1", 3), ("yonetici1", 4)])
+@pytest.mark.parametrize("user,expected_tabs", [("calisan1", 3), ("uzman1", 3), ("yonetici1", 5)])
 def test_roles_see_correct_tabs_without_exceptions(user, expected_tabs):
     at = _login("DEMO-KURUM", user, "Demo1234")
     assert not at.exception, [e.value for e in at.exception]
@@ -47,33 +52,48 @@ def test_role_based_tab_labels_and_authorization():
 
     emp_at = _login("DEMO-KURUM", "calisan1", "Demo1234")
     assert not emp_at.exception
-    emp_labels = {t.label for t in emp_at.tabs}
-    assert {"🤖 Asistan", "🎫 Kayıtlarım"}.issubset(emp_labels)
-    assert "📊 Raporlar" not in emp_labels
-    assert "⚙️ Yönetim" not in emp_labels
-    assert "🎫 Uzman Kuyruğu" not in emp_labels
+    emp_tab_list = [t.label for t in emp_at.tabs]
+    assert emp_tab_list == ["🤖 Asistan", "📋 Kayıtlarım", "📖 Nasıl Kullanılır?"]
+    assert "📊 Analitik" not in emp_tab_list
+    assert "📚 Bilgi Tabanı" not in emp_tab_list
+    assert "🧪 Asistan Testi" not in emp_tab_list
 
     exp_at = _login("DEMO-KURUM", "uzman1", "Demo1234")
     assert not exp_at.exception
-    exp_labels = {t.label for t in exp_at.tabs}
-    assert {"🤖 Asistan", "🎫 Uzman Kuyruğu", "📊 Raporlar"}.issubset(exp_labels)
-    assert "⚙️ Yönetim" not in exp_labels
-    assert "📚 Kurumsal Dokümanlar" not in exp_labels
+    exp_tab_list = [t.label for t in exp_at.tabs]
+    assert exp_tab_list == ["📋 Destek Kayıtları", "🧪 Asistan Testi", "📖 Nasıl Kullanılır?"]
+    assert "📚 Bilgi Tabanı" not in exp_tab_list
+    assert "📊 Analitik" not in exp_tab_list
+    exp_test_tab = next(t for t in exp_at.tabs if t.label == "🧪 Asistan Testi")
+    assert any(
+        "Yönetici/Uzman Test Alanı: Yüklenen kılavuzların yapay zekâ yanıtlarını buradan kontrol edebilirsiniz." in i.value
+        for i in exp_test_tab.info
+    )
 
     adm_at = _login("DEMO-KURUM", "yonetici1", "Demo1234")
     assert not adm_at.exception
-    adm_labels = {t.label for t in adm_at.tabs}
-    assert {
-        "🤖 Asistan",
-        "🎫 Destek Kayıtları",
-        "📊 Raporlar",
-        "⚙️ Yönetim",
+    kb_subtabs = {
         "📚 Kurumsal Dokümanlar",
         "🧠 Onay Bekleyen Çözümler",
         "👥 Personel",
         "🤖 AI ve Bildirim Ayarları",
         "🧾 Denetim Kayıtları",
-    }.issubset(adm_labels)
+    }
+    adm_all_labels = [t.label for t in adm_at.tabs]
+    adm_top_tabs = [lbl for lbl in adm_all_labels if lbl not in kb_subtabs]
+    assert adm_top_tabs == [
+        "📋 Destek Kayıtları",
+        "📚 Bilgi Tabanı",
+        "📊 Analitik",
+        "🧪 Asistan Testi",
+        "📖 Nasıl Kullanılır?",
+    ]
+    assert kb_subtabs.issubset(set(adm_all_labels))
+    adm_test_tab = next(t for t in adm_at.tabs if t.label == "🧪 Asistan Testi")
+    assert any(
+        "Yönetici/Uzman Test Alanı: Yüklenen kılavuzların yapay zekâ yanıtlarını buradan kontrol edebilirsiniz." in i.value
+        for i in adm_test_tab.info
+    )
 
     # Backend RBAC da arayüz yetkilendirmesiyle uyumlu olmalı
     emp_repo = TenantRepository("DEMO-KURUM", "calisan1", "Çalışan", db_path=DB_PATH)
@@ -231,7 +251,7 @@ def test_analytics_view_kpi_and_token_reports():
     at = _login("DEMO-KURUM", "yonetici1", "Demo1234")
     assert not at.exception, [e.value for e in at.exception]
 
-    reports_tab = next(t for t in at.tabs if t.label == "📊 Raporlar")
+    reports_tab = next(t for t in at.tabs if t.label == "📊 Analitik")
     metrics = {m.label: m.value for m in reports_tab.metric}
     assert metrics["Toplam Vaka"] == str(stats["total"])
     assert metrics["YZ ile Çözülen"] == f"%{stats['ai_rate']}"
@@ -258,7 +278,7 @@ def test_analytics_empty_org_and_mandatory_gates():
     # Boş kurumda analitik sekmesi hatasız bilgilendirme mesajı gösterir
     at_empty = _login("BOS-KURUM", "bosadmin", "GucluSifre1")
     assert not at_empty.exception
-    reports_tab = next(t for t in at_empty.tabs if t.label == "📊 Raporlar")
+    reports_tab = next(t for t in at_empty.tabs if t.label == "📊 Analitik")
     assert any("Henüz analiz edilecek veri yok" in i.value for i in reports_tab.info)
 
     # Yeni personel ilk girişte geçici parola değiştirme ve KVKK onay kapılarından geçer
@@ -280,7 +300,7 @@ def test_analytics_empty_org_and_mandatory_gates():
 
     _btn(at_emp, "Okudum ve Onaylıyorum").click().run()
     assert not at_emp.exception
-    assert {t.label for t in at_emp.tabs} == {"🤖 Asistan", "🎫 Kayıtlarım"}
+    assert [t.label for t in at_emp.tabs] == ["🤖 Asistan", "📋 Kayıtlarım", "📖 Nasıl Kullanılır?"]
 
 
 def test_deactivated_user_is_logged_out_on_next_run():
@@ -316,12 +336,12 @@ def test_admin_user_selector_updates_role_state_and_scoped_flash():
     role_admin = next(s for s in staff_tab.selectbox if s.key == "mng_role_yonetici1")
     assert role_admin.value == "Yönetici"
 
-    # Yönetim sekmesindeki flash mesajı Asistan sekmesi tarafından çalınmamalı
+    # Bilgi Tabanı sekmesindeki flash mesajı Asistan Testi sekmesi tarafından çalınmamalı
     unlock_btn = next(b for b in staff_tab.button if b.key == "mng_unlock_yonetici1")
     unlock_btn.click().run()
     assert not at.exception
-    mgmt_tab = next(t for t in at.tabs if t.label == "⚙️ Yönetim")
-    asst_tab = next(t for t in at.tabs if t.label == "🤖 Asistan")
+    mgmt_tab = next(t for t in at.tabs if t.label == "📚 Bilgi Tabanı")
+    asst_tab = next(t for t in at.tabs if t.label == "🧪 Asistan Testi")
     assert any("Kilit açıldı" in s.value for s in mgmt_tab.success)
     assert not any("Kilit açıldı" in s.value for s in asst_tab.success)
 
@@ -356,4 +376,50 @@ def test_theme_toggle_refresh_and_enriched_account_profile():
     logout_btn.click().run()
     assert not at.exception
     assert "user" not in at.session_state
+    assert "sid" not in at.query_params
     assert at.session_state["dark_mode"] is True
+
+
+def test_quick_demo_login_session_persistence_guide_tab_and_no_invite_org_signup():
+    # 1) Tek tıkla Hızlı Demo Girişi (şifresiz Yönetici & Çalışan) ve sid ile oturum kalıcılığı
+    at = AppTest.from_file(APP, default_timeout=90).run()
+    assert not at.exception
+    _btn(at, "Yönetici Olarak Dene").click().run()
+    assert not at.exception
+    assert at.session_state["user"]["username"] == "demo-yonetici"
+    sid = at.query_params["sid"]
+    assert sid and len(sid) >= 20
+    assert at.tabs[0].label == "📋 Destek Kayıtları"
+    assert at.tabs[-1].label == "📖 Nasıl Kullanılır?"
+
+    # 2) Sayfa yenileme simülasyonu: yeni AppTest oturumunda yalnızca query_params["sid"] ile oturum korunur
+    at_refresh = AppTest.from_file(APP, default_timeout=90)
+    at_refresh.query_params["sid"] = sid
+    at_refresh.run()
+    assert not at_refresh.exception
+    assert at_refresh.session_state["user"]["username"] == "demo-yonetici"
+
+    # Çıkış yapıldığında sid hem query_params'tan hem DB'den temizlenir
+    _btn(at_refresh, "Çıkış").click().run()
+    assert not at_refresh.exception
+    assert "user" not in at_refresh.session_state
+    assert "sid" not in at_refresh.query_params
+
+    at_after_logout = AppTest.from_file(APP, default_timeout=90)
+    at_after_logout.query_params["sid"] = sid
+    at_after_logout.run()
+    assert "user" not in at_after_logout.session_state
+
+    # 3) Davet kodu olmadan yeni kurum kaydı (otomatik kurum kodu ile) ve doğrudan giriş
+    at_reg = AppTest.from_file(APP, default_timeout=90).run()
+    reg_form = at_reg.form("register_org_form")
+    reg_form.text_input[0].set_value(" Örnek Canlı Şirket A.Ş. ")
+    reg_form.text_input[1].set_value("")  # otomatik kurum kodu üretilmeli
+    reg_form.text_input[3].set_value("Canlı Yönetici")
+    reg_form.text_input[4].set_value("canli.yonetici")
+    reg_form.text_input[5].set_value("CanliSifre2026")
+    reg_form.checkbox[0].set_value(True)
+    reg_form.form_submit_button[0].click().run()
+    assert not at_reg.exception
+    assert at_reg.session_state["user"]["username"] == "canli.yonetici"
+    assert at_reg.session_state["user"]["org_id"].startswith("ORNEK-CANLI-SIRKET")
