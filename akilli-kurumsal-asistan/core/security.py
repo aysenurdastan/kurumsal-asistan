@@ -391,6 +391,90 @@ def apply_solid_redaction(
     return img_copy
 
 
+def apply_ai_box_redaction(
+    image: Image.Image,
+    boxes: list[tuple[float, float, float, float] | list[float]] | None,
+    padding_px: int = 6,
+) -> tuple[Image.Image, int]:
+    """0-1000 normalize [ymin, xmin, ymax, xmax] kutularını gerçek (width, height) boyutuna çevirir,
+    her kenara ~padding_px güvenlik payı ekler ve PIL.ImageDraw ile tam siyah dikdörtgenle kapatır."""
+    img_copy = image.copy().convert("RGB")
+    if not boxes:
+        return img_copy, 0
+    draw = ImageDraw.Draw(img_copy)
+    w, h = img_copy.size
+    pad = max(0, int(padding_px))
+    applied = 0
+    for item in boxes:
+        if not isinstance(item, (list, tuple)) or len(item) != 4:
+            continue
+        try:
+            ymin, xmin, ymax, xmax = (float(v) for v in item)
+        except (TypeError, ValueError):
+            continue
+        ymin, ymax = sorted((max(0.0, min(1000.0, ymin)), max(0.0, min(1000.0, ymax))))
+        xmin, xmax = sorted((max(0.0, min(1000.0, xmin)), max(0.0, min(1000.0, xmax))))
+        if ymax <= ymin or xmax <= xmin:
+            continue
+        x1 = max(0, int(round((xmin / 1000.0) * w)) - pad)
+        y1 = max(0, int(round((ymin / 1000.0) * h)) - pad)
+        x2 = min(w, int(round((xmax / 1000.0) * w)) + pad)
+        y2 = min(h, int(round((ymax / 1000.0) * h)) + pad)
+        if x2 > x1 and y2 > y1:
+            draw.rectangle([x1, y1, x2, y2], fill=(0, 0, 0))
+            applied += 1
+    return img_copy, applied
+
+
+MAX_PEN_STROKES = 400
+MAX_POINTS_PER_STROKE = 3000
+
+
+def apply_pen_strokes_redaction(image: Image.Image, strokes: list[dict] | None) -> Image.Image:
+    """Kullanıcının fare/dokunmatik ile çizdiği normalize siyah kalem darbelerini görsele kalıcı birleştirir.
+
+    Her stroke: {"w": normalize_kalinlik (0..0.25), "pts": [[nx, ny], ...]} (nx, ny: 0..1).
+    """
+    img_copy = image.copy().convert("RGB")
+    if not strokes or not isinstance(strokes, list):
+        return img_copy
+    draw = ImageDraw.Draw(img_copy)
+    w, h = img_copy.size
+
+    for stroke in strokes[:MAX_PEN_STROKES]:
+        if not isinstance(stroke, dict):
+            continue
+        raw_pts = stroke.get("pts")
+        if not isinstance(raw_pts, list) or not raw_pts:
+            continue
+        try:
+            norm_w = float(stroke.get("w", 0.025))
+        except (TypeError, ValueError):
+            norm_w = 0.025
+        norm_w = max(0.003, min(0.25, norm_w))
+        px_w = max(2, int(round(norm_w * w)))
+        radius = px_w / 2.0
+
+        pixel_pts: list[tuple[int, int]] = []
+        for pt in raw_pts[:MAX_POINTS_PER_STROKE]:
+            if not isinstance(pt, (list, tuple)) or len(pt) < 2:
+                continue
+            try:
+                nx = max(0.0, min(1.0, float(pt[0])))
+                ny = max(0.0, min(1.0, float(pt[1])))
+            except (TypeError, ValueError):
+                continue
+            pixel_pts.append((int(round(nx * w)), int(round(ny * h))))
+
+        if not pixel_pts:
+            continue
+        if len(pixel_pts) >= 2:
+            draw.line(pixel_pts, fill=(0, 0, 0), width=px_w, joint="curve")
+        for px, py in pixel_pts:
+            draw.ellipse([px - radius, py - radius, px + radius, py + radius], fill=(0, 0, 0))
+    return img_copy
+
+
 def image_to_compressed_jpeg_bytes(image: Image.Image, quality: int = 75) -> bytes:
     buf = io.BytesIO()
     image.convert("RGB").save(buf, format="JPEG", quality=quality, optimize=True)

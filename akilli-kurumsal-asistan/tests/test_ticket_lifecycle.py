@@ -232,7 +232,7 @@ def test_tickets_view_ui_renders_priority_queue_comments_and_kb_proposal():
     assert not at.exception, [e.value for e in at.exception]
 
     # Uzman destek kuyruğu başlığı, yorum ve bilgi bankası önerisi kontrolleri hatasız render olur
-    subheaders = " ".join(s.value for s in at.subheader)
-    assert "Uzman Destek Kuyruğu" in subheaders
+    headings = " ".join(s.value for s in at.subheader) + " " + " ".join(m.value for m in at.markdown)
+    assert "Uzman Destek Kuyruğu" in headings
     assert any("Yorum Gönder" in b.label for b in at.button)
     assert any("Onaya Gönder" in b.label for b in at.button)

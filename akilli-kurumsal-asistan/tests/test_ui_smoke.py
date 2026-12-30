@@ -423,3 +423,78 @@ def test_quick_demo_login_session_persistence_guide_tab_and_no_invite_org_signup
     assert not at_reg.exception
     assert at_reg.session_state["user"]["username"] == "canli.yonetici"
     assert at_reg.session_state["user"]["org_id"].startswith("ORNEK-CANLI-SIRKET")
+
+
+
+def test_ai_auto_redaction_pen_strokes_clear_and_canvas_fallback(monkeypatch):
+    from unittest.mock import patch
+    import ui.redaction_canvas as rc
+
+    at = _login("DEMO-KURUM", "calisan1", "Demo1234")
+    raw_png = _make_exif_png(size=(200, 200), color=(220, 40, 40))
+    at.file_uploader[0].set_value(("ekran.png", raw_png, "image/png")).run()
+    assert not at.exception
+
+    # Kalem kalınlığı seçenekleri ve AI / Temizle butonları görünür
+    pen_radio = next(r for r in at.radio if "Kalem Kalınlığı" in r.label)
+    assert pen_radio.options == ["İnce", "Orta", "Kalın"]
+    pen_radio.set_value("Kalın").run()
+    assert not at.exception
+
+    # 1) Boş AI sonucu -> "Görselde hassas bilgi tespit edilemedi." mesajı
+    with patch("ui.assistant_view.detect_sensitive_boxes", return_value={"ok": True, "boxes": [], "tokens_used": 25}):
+        _btn(at, "Hassas Bilgileri Otomatik Gizle (AI)").click().run()
+    assert not at.exception
+    assert any("Görselde hassas bilgi tespit edilemedi." in i.value for i in at.info)
+
+    # 2) AI kutusu + kullanıcının kalem çizimi tek görselde birleşir ve "Sorunu Analiz Et"e o son görsel gider
+    at.session_state["asst_pen_strokes"] = [{"w": 0.05, "pts": [[0.15, 0.85], [0.75, 0.85]]}]
+    with patch(
+        "ui.assistant_view.detect_sensitive_boxes",
+        return_value={"ok": True, "boxes": [[100, 100, 300, 400]], "tokens_used": 40},
+    ):
+        _btn(at, "Hassas Bilgileri Otomatik Gizle (AI)").click().run()
+    assert not at.exception
+
+    merged_img = at.session_state["asst_redacted_img"]
+    assert merged_img.getpixel((50, 40)) == (0, 0, 0)     # AI kutusu alanı siyah
+    assert merged_img.getpixel((90, 170)) == (0, 0, 0)    # Kalemle çizilen alan siyah
+    assert merged_img.getpixel((180, 180))[0] > 180       # Dokunulmayan alan kırmızı
+
+    captured_imgs = []
+
+    def fake_analyze(repo, image=None, error_text=""):
+        captured_imgs.append(image)
+        return {
+            "hata_ozeti": "Test özeti",
+            "kategori": "Ağ",
+            "oncelik": "Orta",
+            "kilavuz_referansi": "[KILAVUZ-01]",
+            "cozum_adimlari": ["Adım 1"],
+            "is_fallback": False,
+            "from_cache": False,
+            "no_match": False,
+            "tokens_used": 50,
+            "cache_key": "",
+        }
+
+    with patch("ui.assistant_view.analyze_incident", side_effect=fake_analyze):
+        _btn(at, "Sorunu Analiz Et").click().run()
+    assert not at.exception and len(captured_imgs) == 1
+    assert captured_imgs[0].getpixel((50, 40)) == (0, 0, 0)
+    assert captured_imgs[0].getpixel((90, 170)) == (0, 0, 0)
+
+    # 3) "Orijinale Dön / Temizle" tüm AI ve kalem sansürlerini sıfırlar
+    _btn(at, "Orijinale Dön / Temizle").click().run()
+    assert not at.exception
+    restored = at.session_state["asst_redacted_img"]
+    assert restored.getpixel((50, 40))[0] > 180
+    assert restored.getpixel((90, 170))[0] > 180
+
+    # 4) Kalem bileşeni hata fırlatırsa uygulama çökmez, otomatik manuel koordinat kutusuna düşer
+    def broken_canvas(*args, **kwargs):
+        raise RuntimeError("Simüle edilen bileşen uyumsuzluğu")
+
+    monkeypatch.setattr(rc, "render_black_pen_canvas", broken_canvas)
+    at.run()
+    assert not at.exception

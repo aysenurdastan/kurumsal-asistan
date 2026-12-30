@@ -1,3 +1,6 @@
+from functools import partial
+import hashlib
+import logging
 import streamlit as st
 from core.security import (
     safe_html,
@@ -5,10 +8,12 @@ from core.security import (
     validate_uploaded_image_bytes,
     sanitize_and_compress_image,
     apply_solid_redaction,
+    apply_ai_box_redaction,
+    apply_pen_strokes_redaction,
     image_to_compressed_jpeg_bytes,
 )
 from repositories.tenant_repo import TenantRepository
-from services.ai_service import analyze_incident
+from services.ai_service import analyze_incident, detect_sensitive_boxes
 from services.notify_service import notify_ticket_created
 from ui.common import (
     badge,
@@ -18,14 +23,43 @@ from ui.common import (
     section_heading,
     show_flash,
 )
+from ui.theme import is_dark_mode
+
+logger = logging.getLogger("kurumsal_asistan.assistant_ui")
 
 _PRIO_TONE = {"Yüksek": "err", "Orta": "warn", "Düşük": "guide"}
 _PRIO_LABEL = {"Yüksek": "● Yüksek Öncelik", "Orta": "● Orta Öncelik", "Düşük": "● Düşük Öncelik"}
 
 
+def _clear_image_redaction_state():
+    for k in (
+        "asst_img_hash",
+        "asst_ai_boxes",
+        "asst_pen_strokes",
+        "asst_redacted_img",
+        "asst_redacted_img_bytes",
+        "asst_ai_redact_msg",
+    ):
+        st.session_state.pop(k, None)
+
+
 def _clear_result():
     for k in ("current_result", "current_note", "current_img_bytes", "asst_fb"):
         st.session_state.pop(k, None)
+
+
+def _sync_canvas_strokes(canvas_key: str):
+    comp_val = st.session_state.get(canvas_key)
+    if isinstance(comp_val, dict) and isinstance(comp_val.get("strokes"), list):
+        st.session_state["asst_pen_strokes"] = comp_val["strokes"]
+
+
+def _compose_redacted_image(clean_img, ai_boxes, t_pct: int, b_pct: int, box_coords, pen_strokes):
+    """AI kutuları + manuel şerit/dikdörtgen + kalem çizimlerini tek görsel üzerinde kalıcı birleştirir."""
+    stage_img, _ = apply_ai_box_redaction(clean_img, ai_boxes, padding_px=6)
+    stage_img = apply_solid_redaction(stage_img, t_pct, b_pct, box_coords)
+    final_img = apply_pen_strokes_redaction(stage_img, pen_strokes)
+    return stage_img, final_img
 
 
 def _clean_summary(text: str) -> str:
@@ -57,19 +91,124 @@ def render_assistant_tab(user: dict, repo: TenantRepository):
                     key="asst_img_up",
                 )
                 st.caption("🔒 Yüklenen görsellerin gizli EXIF meta verileri otomatik temizlenir.")
-                if up_img is not None:
+                if up_img is None:
+                    _clear_image_redaction_state()
+                else:
                     raw_bytes = up_img.getvalue()
                     valid, msg = validate_uploaded_image_bytes(up_img.name, raw_bytes)
                     if not valid:
+                        _clear_image_redaction_state()
                         st.error(msg)
                     else:
                         try:
                             clean_img = sanitize_and_compress_image(raw_bytes)
                         except Exception:
                             clean_img = None
+                            _clear_image_redaction_state()
                             st.error("Görsel işlenemedi. Lütfen farklı bir PNG/JPG dosyası deneyin.")
                         if clean_img is not None:
-                            with st.expander("⬛ KVKK Siyah Kutu Sansürleme (Geri Döndürülemez)", expanded=False):
+                            img_hash = hashlib.sha256(raw_bytes).hexdigest()[:16]
+                            if st.session_state.get("asst_img_hash") != img_hash:
+                                st.session_state["asst_img_hash"] = img_hash
+                                st.session_state["asst_ai_boxes"] = []
+                                st.session_state["asst_pen_strokes"] = []
+                                st.session_state.pop("asst_ai_redact_msg", None)
+                                st.session_state["asst_reset_seq"] = int(st.session_state.get("asst_reset_seq", 0)) + 1
+
+                            btn_ai_col, btn_rst_col = st.columns([1.55, 1.0], gap="small")
+                            with btn_ai_col:
+                                ai_redact_clicked = st.button(
+                                    "✨ Hassas Bilgileri Otomatik Gizle (AI)",
+                                    width="stretch",
+                                    key="asst_ai_redact",
+                                )
+                            with btn_rst_col:
+                                clear_redact_clicked = st.button(
+                                    "🔄 Orijinale Dön / Temizle",
+                                    width="stretch",
+                                    key="asst_clear_redact",
+                                )
+
+                            if clear_redact_clicked:
+                                st.session_state["asst_ai_boxes"] = []
+                                st.session_state["asst_pen_strokes"] = []
+                                st.session_state["asst_top"] = 0
+                                st.session_state["asst_bot"] = 0
+                                st.session_state["asst_rect_chk"] = False
+                                st.session_state.pop("asst_ai_redact_msg", None)
+                                st.session_state["asst_reset_seq"] = int(st.session_state.get("asst_reset_seq", 0)) + 1
+                                st.rerun()
+
+                            if ai_redact_clicked:
+                                cur_top = int(st.session_state.get("asst_top", 0) or 0)
+                                cur_bot = int(st.session_state.get("asst_bot", 0) or 0)
+                                cur_box = None
+                                if st.session_state.get("asst_rect_chk"):
+                                    bx = st.session_state.get("asst_bx", (20, 60))
+                                    by = st.session_state.get("asst_by", (30, 50))
+                                    cur_box = (bx[0], by[0], bx[1], by[1])
+                                _, pre_ai_img = _compose_redacted_image(
+                                    clean_img,
+                                    st.session_state.get("asst_ai_boxes", []),
+                                    cur_top,
+                                    cur_bot,
+                                    cur_box,
+                                    st.session_state.get("asst_pen_strokes", []),
+                                )
+                                with st.spinner("Görseldeki hassas bilgiler tespit edilip gizleniyor..."):
+                                    ai_res = detect_sensitive_boxes(repo, pre_ai_img)
+                                if not ai_res.get("ok"):
+                                    st.session_state["asst_ai_redact_msg"] = (
+                                        "warning",
+                                        str(ai_res.get("message") or "Otomatik gizleme şu an kullanılamıyor."),
+                                    )
+                                else:
+                                    found_boxes = ai_res.get("boxes") or []
+                                    if not found_boxes:
+                                        st.session_state["asst_ai_redact_msg"] = (
+                                            "info",
+                                            "Görselde hassas bilgi tespit edilemedi.",
+                                        )
+                                    else:
+                                        existing_boxes = list(st.session_state.get("asst_ai_boxes", []))
+                                        existing_boxes.extend(found_boxes)
+                                        st.session_state["asst_ai_boxes"] = existing_boxes
+                                        st.session_state["asst_ai_redact_msg"] = (
+                                            "success",
+                                            f"✨ {len(found_boxes)} hassas bilgi alanı otomatik tespit edilip siyah kutuyla gizlendi.",
+                                        )
+
+                            redact_notice = st.session_state.get("asst_ai_redact_msg")
+                            if isinstance(redact_notice, tuple) and len(redact_notice) == 2:
+                                level, txt = redact_notice
+                                if level == "success":
+                                    st.success(txt)
+                                elif level == "info":
+                                    st.info(txt)
+                                else:
+                                    st.warning(txt)
+
+                            pen_thickness = st.radio(
+                                "🖊️ Siyah Kalem Kalınlığı (Görsel üzerinde fareyle çizerek gizleyin)",
+                                ["İnce", "Orta", "Kalın"],
+                                index=1,
+                                horizontal=True,
+                                key="asst_pen_size",
+                            )
+
+                            # Kalem tuvali uyumluluk kontrolü: herhangi bir sorun varsa otomatik manuel kutuya düş
+                            canvas_supported = True
+                            try:
+                                from ui.redaction_canvas import render_black_pen_canvas
+                            except Exception as exc:  # noqa: BLE001
+                                logger.warning("Kalem bileşeni yüklenemedi, manuel kutuya düşülüyor: %s", exc)
+                                canvas_supported = False
+                                render_black_pen_canvas = None  # type: ignore[assignment]
+
+                            with st.expander(
+                                "⬛ KVKK Siyah Kutu Sansürleme (Geri Döndürülemez)",
+                                expanded=not canvas_supported,
+                            ):
                                 st.caption("İsim, TC kimlik, e-posta veya IP bilgilerini analizden önce kalıcı olarak kapatın.")
                                 t_pct = st.slider("Üst Şerit (%)", 0, 35, 0, key="asst_top")
                                 b_pct = st.slider("Alt Şerit (%)", 0, 35, 0, key="asst_bot")
@@ -78,10 +217,58 @@ def render_assistant_tab(user: dict, repo: TenantRepository):
                                     bx1, bx2 = st.slider("Yatay Konum (%)", 0, 100, (20, 60), key="asst_bx")
                                     by1, by2 = st.slider("Dikey Konum (%)", 0, 100, (30, 50), key="asst_by")
                                     box_coords = (bx1, by1, bx2, by2)
-                            final_img = apply_solid_redaction(clean_img, t_pct, b_pct, box_coords)
+
+                            ai_boxes = list(st.session_state.get("asst_ai_boxes", []))
+                            pen_strokes = list(st.session_state.get("asst_pen_strokes", []))
+                            stage_img, _ = _compose_redacted_image(
+                                clean_img, ai_boxes, t_pct, b_pct, box_coords, []
+                            )
+
+                            reset_seq = int(st.session_state.get("asst_reset_seq", 0))
+                            canvas_key = f"asst_pen_canvas_{img_hash}_{reset_seq}"
+                            sync_token = f"{img_hash}:{reset_seq}"
+                            has_any_redaction = bool(ai_boxes or pen_strokes or t_pct or b_pct or box_coords)
+                            redacted_note = " · Sansür uygulandı" if has_any_redaction else ""
+                            preview_caption = (
+                                f"Analize hazır önizleme (EXIF temizlendi{redacted_note}) — "
+                                "Fareyle siyah kalemle çizebilirsiniz"
+                            )
+
+                            canvas_rendered = False
+                            if canvas_supported and render_black_pen_canvas is not None:
+                                try:
+                                    canvas_rendered, updated_strokes = render_black_pen_canvas(
+                                        stage_img,
+                                        initial_strokes=pen_strokes,
+                                        thickness_label=pen_thickness,
+                                        dark_mode=is_dark_mode(),
+                                        sync_token=sync_token,
+                                        caption=preview_caption,
+                                        key=canvas_key,
+                                        on_change_callback=partial(_sync_canvas_strokes, canvas_key),
+                                    )
+                                    if canvas_rendered and isinstance(updated_strokes, list):
+                                        pen_strokes = updated_strokes
+                                        st.session_state["asst_pen_strokes"] = pen_strokes
+                                except Exception as exc:  # noqa: BLE001
+                                    logger.warning("Kalem tuvali çalışma hatası, manuel moda düşülüyor: %s", exc)
+                                    canvas_rendered = False
+
+                            _, final_img = _compose_redacted_image(
+                                clean_img, ai_boxes, t_pct, b_pct, box_coords, pen_strokes
+                            )
                             final_img_bytes = image_to_compressed_jpeg_bytes(final_img)
-                            redacted_note = " · Sansür uygulandı" if (t_pct or b_pct or box_coords) else ""
-                            st.image(final_img, caption=f"Analize hazır önizleme (EXIF temizlendi{redacted_note})", width="stretch")
+                            st.session_state["asst_redacted_img"] = final_img
+                            st.session_state["asst_redacted_img_bytes"] = final_img_bytes
+
+                            if not canvas_rendered:
+                                st.caption("ℹ️ Kalem tuvali bu ortamda devre dışı; yukarıdaki manuel siyah kutu kontrolleri aktiftir.")
+                                st.image(
+                                    final_img,
+                                    caption=f"Analize hazır önizleme (EXIF temizlendi{redacted_note})",
+                                    alt="Analize hazır sansürlenmiş hata ekran görüntüsü",
+                                    width="stretch",
+                                )
 
             error_note = st.text_area(
                 "Hata Mesajı veya Açıklama",
@@ -92,15 +279,21 @@ def render_assistant_tab(user: dict, repo: TenantRepository):
             )
 
             if st.button("🔍 Sorunu Analiz Et", type="primary", width="stretch", key="asst_analyze"):
-                if final_img is None and not error_note.strip():
+                send_img = st.session_state.get("asst_redacted_img") if final_img is not None else None
+                send_bytes = st.session_state.get("asst_redacted_img_bytes") if final_img_bytes is not None else None
+                if send_img is None:
+                    send_img = final_img
+                if send_bytes is None:
+                    send_bytes = final_img_bytes
+                if send_img is None and not error_note.strip():
                     st.warning("Lütfen en az bir görsel yükleyin veya hata metni girin.")
                 else:
                     with st.spinner("Kılavuzlar taranıyor ve analiz ediliyor..."):
                         st.session_state["current_result"] = analyze_incident(
-                            repo, image=final_img, error_text=error_note
+                            repo, image=send_img, error_text=error_note
                         )
                         st.session_state["current_note"] = error_note
-                        st.session_state["current_img_bytes"] = final_img_bytes
+                        st.session_state["current_img_bytes"] = send_bytes
                         st.session_state.pop("asst_fb", None)
 
     with c_right:

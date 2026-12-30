@@ -2,7 +2,8 @@ from core.security import (
     hash_password, verify_password, password_needs_rehash, validate_password_policy, escape_markdown,
     sanitize_prompt_text, tokenize_for_search, normalize_turkish, safe_html, rotate_wrapped_dek,
     generate_org_dek, unwrap_org_dek, validate_uploaded_image_bytes, validate_uploaded_doc_bytes,
-    sanitize_and_compress_image, apply_solid_redaction, blind_token, build_blind_index, decrypt_with_dek,
+    sanitize_and_compress_image, apply_solid_redaction, apply_ai_box_redaction, apply_pen_strokes_redaction,
+    blind_token, build_blind_index, decrypt_with_dek,
 )
 import hashlib, hmac, io
 import pytest
@@ -82,6 +83,25 @@ def test_image_validation_and_redaction():
     assert img.mode == "RGB" and img.getpixel((1, 1)) == (255, 255, 255)   # şeffaflık beyaza döner
     red = apply_solid_redaction(img, top_pct=50)
     assert red.getpixel((5, 2)) == (0, 0, 0)
+
+
+def test_ai_box_redaction_padding_and_pen_strokes():
+    base = Image.new("RGB", (200, 100), (240, 200, 180))
+    # [ymin=200, xmin=250, ymax=400, xmax=500] -> y:[20..40], x:[50..100], +6px pay -> x:[44..106], y:[14..46]
+    ai_img, count = apply_ai_box_redaction(base, [[200, 250, 400, 500]], padding_px=6)
+    assert count == 1
+    assert ai_img.getpixel((45, 15)) == (0, 0, 0)     # 6px güvenlik payı alanı içi siyah
+    assert ai_img.getpixel((75, 30)) == (0, 0, 0)     # merkez siyah
+    assert ai_img.getpixel((20, 80)) == (240, 200, 180)
+
+    # Serbest siyah kalem çizgisi (Orta kalınlık)
+    pen_img = apply_pen_strokes_redaction(
+        ai_img,
+        [{"w": 0.04, "pts": [[0.1, 0.8], [0.5, 0.8], [0.9, 0.8]]}],
+    )
+    assert pen_img.getpixel((100, 80)) == (0, 0, 0)
+    assert pen_img.getpixel((75, 30)) == (0, 0, 0)    # önceki AI kutusu da korunur
+    assert pen_img.getpixel((10, 10)) == (240, 200, 180)
 
 
 def test_doc_validation():
