@@ -1,0 +1,10 @@
+# [KILAVUZ-EPOSTA-2FA] Kurumsal E-posta ve İki Aşamalı Doğrulama (2FA) Erişim Sorunu
+Kategori: Yetki / Yazılım | Öncelik: Orta
+
+Belirti: Outlook veya kurumsal webmail girişinde parola doğru olmasına rağmen "2FA doğrulama kodu geçersiz" veya "Kimlik doğrulama başarısız" uyarısı alınıyor.
+
+Çözüm Adımları:
+1. Cep telefonunuzdaki kimlik doğrulayıcı (Authenticator) uygulamasının saat ayarının "Otomatik Saat ve Saat Dilimi" konumunda olduğunu kontrol edin (saat kayması 6 haneli 2FA kodunu geçersiz kılar).
+2. Outlook masaüstü uygulamasında takılı kalmış eski oturum varsa "Hesap Ayarları > Yeniden Giriş Yap" adımıyla güncel 2FA kodunu girin.
+3. Tarayıcıdan gizli sekme açarak kurumsal webmail adresinden giriş yapmayı deneyin.
+4. Telefon değişikliği nedeniyle 2FA erişiminizi kaybettiyseniz destek kaydını "Uzmana Aktar" butonuyla BT Yetki Ekibine iletin.

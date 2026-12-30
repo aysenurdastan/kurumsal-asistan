@@ -1,0 +1,10 @@
+# [KILAVUZ-VPN-809] Sp Tekno Kurumsal VPN Bağlantı Hatası (ERR-VPN-809 / Hata 809)
+Kategori: Ağ | Öncelik: Yüksek
+
+Belirti: Uzaktan bağlantıda Sp Tekno VPN istemcisi "ERR-VPN-809: Uzak sunucu yanıt vermiyor (Hata 809)" uyarısı veriyor ve bağlantı kurulamıyor.
+
+Çözüm Adımları:
+1. Açık olan Sp Tekno VPN istemcisini tamamen kapatın; simgeye sağ tıklayıp "Yönetici Olarak Çalıştır" seçeneğiyle yeniden açın.
+2. Ev modemi veya mobil erişim noktası (hotspot) üzerinden UDP 500 ve UDP 4500 portlarının engellenmediğini doğrulamak için telefon internetiyle test edin.
+3. Ağ bağdaştırıcılarından "WAN Miniport (IKEv2)" aygıtını devre dışı bırakıp tekrar etkinleştirin.
+4. Sorun devam ederse ekran görüntüsünü ekleyerek kaydı Ağ/Sistem uzmanına aktarın.

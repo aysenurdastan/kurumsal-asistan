@@ -1,0 +1,10 @@
+# [KILAVUZ-ERP-402] Muhasebe ERP Yazıcı Kuyruğu ve Fatura Yazdırma Hatası (ERR-402)
+Kategori: Yazılım / Donanım | Öncelik: Yüksek
+
+Belirti: Muhasebe ERP modülünde fatura veya irsaliye yazdırırken "ERR-402: Yazdırma kuyruğu yanıt vermiyor (Spooler Timeout)" hatası alınıyor.
+
+Çözüm Adımları:
+1. ERP yazdırma ekranını kapatın ve Windows Arama çubuğuna "Hizmetler (services.msc)" yazarak açın.
+2. Listeden "Yazdırma Biriktiricisi (Print Spooler)" hizmetini bulup sağ tıklayın ve "Yeniden Başlat" seçeneğine basın.
+3. Ağ yazıcısının (MUHASEBE-PRN-01) çevrimiçi olduğunu ve kağıt/toner uyarısı bulunmadığını kontrol edin.
+4. ERP oturumunu kapatıp yeniden açtıktan sonra tek sayfalık deneme çıktısı alın; hata sürerse kaydı uzmana aktarın.

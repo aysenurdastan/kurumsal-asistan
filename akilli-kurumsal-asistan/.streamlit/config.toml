@@ -1,9 +1,13 @@
 [theme]
-primaryColor = "#159A9C"
-backgroundColor = "#F4FBF9"
-secondaryBackgroundColor = "#E6F5F1"
-textColor = "#102A2C"
-font = "sans serif"
+base = "light"
+primaryColor = "#2563EB"
+backgroundColor = "#F4F6FA"
+secondaryBackgroundColor = "#E9EEF5"
+textColor = "#0F172A"
+font = "sans-serif"
+
+[client]
+toolbarMode = "viewer"
 
 [server]
 headless = true
@@ -12,3 +16,4 @@ enableXsrfProtection = true
 
 [browser]
 gatherUsageStats = false
+

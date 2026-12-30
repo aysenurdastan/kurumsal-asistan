@@ -295,3 +295,65 @@ def test_deactivated_user_is_logged_out_on_next_run():
         assert "user" not in at.session_state or not at.session_state["user"]
     finally:
         admin.update_user_status_or_role("uzman1", is_active=1)
+
+
+def test_admin_user_selector_updates_role_state_and_scoped_flash():
+    at = _login("DEMO-KURUM", "yonetici1", "Demo1234")
+    assert not at.exception, [e.value for e in at.exception]
+
+    staff_tab = next(t for t in at.tabs if t.label == "👥 Personel")
+    user_sel = next(s for s in staff_tab.selectbox if s.label == "Kullanıcı seç")
+    user_sel.set_value("calisan1").run()
+    assert not at.exception
+    staff_tab = next(t for t in at.tabs if t.label == "👥 Personel")
+    role_calisan = next(s for s in staff_tab.selectbox if s.key == "mng_role_calisan1")
+    assert role_calisan.value == "Çalışan"
+
+    user_sel = next(s for s in staff_tab.selectbox if s.label == "Kullanıcı seç")
+    user_sel.set_value("yonetici1").run()
+    assert not at.exception
+    staff_tab = next(t for t in at.tabs if t.label == "👥 Personel")
+    role_admin = next(s for s in staff_tab.selectbox if s.key == "mng_role_yonetici1")
+    assert role_admin.value == "Yönetici"
+
+    # Yönetim sekmesindeki flash mesajı Asistan sekmesi tarafından çalınmamalı
+    unlock_btn = next(b for b in staff_tab.button if b.key == "mng_unlock_yonetici1")
+    unlock_btn.click().run()
+    assert not at.exception
+    mgmt_tab = next(t for t in at.tabs if t.label == "⚙️ Yönetim")
+    asst_tab = next(t for t in at.tabs if t.label == "🤖 Asistan")
+    assert any("Kilit açıldı" in s.value for s in mgmt_tab.success)
+    assert not any("Kilit açıldı" in s.value for s in asst_tab.success)
+
+
+def test_theme_toggle_refresh_and_enriched_account_profile():
+    at = _login("DEMO-KURUM", "yonetici1", "Demo1234")
+    assert not at.exception, [e.value for e in at.exception]
+
+    # Hesabım panelinde profil, kurum, KVKK, oturum ve kota bilgileri görünmeli
+    all_md = " ".join(m.value for m in at.markdown)
+    assert "Hesap Bilgilerim" in all_md
+    assert "Zeynep Kaya" in all_md
+    assert "@yonetici1" in all_md
+    assert "Demo Teknoloji Kurumu" in all_md
+    assert "KVKK Onayı" in all_md
+    assert "Kurum Günlük AI Kotası" in all_md
+
+    # Koyu tema anahtarı çalışır ve koyu arka plan stilini uygular
+    dark_toggle = next(t for t in at.toggle if t.key == "hdr_dark_mode")
+    dark_toggle.set_value(True).run()
+    assert not at.exception
+    assert at.session_state["dark_mode"] is True
+    assert "#0B1120" in " ".join(m.value for m in at.markdown)
+
+    # Yenile butonu hatasız çalışır
+    refresh_btn = next(b for b in at.button if "Yenile" in b.label)
+    refresh_btn.click().run()
+    assert not at.exception
+
+    # Çıkışta kullanıcı oturumu tamamen silinir, yalnızca tema tercihi korunur
+    logout_btn = next(b for b in at.button if "Çıkış" in b.label)
+    logout_btn.click().run()
+    assert not at.exception
+    assert "user" not in at.session_state
+    assert at.session_state["dark_mode"] is True

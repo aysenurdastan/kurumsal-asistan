@@ -107,3 +107,9 @@ def test_webhook_returns_false_on_non_2xx_and_network_error(monkeypatch):
     monkeypatch.setattr(urllib.request, "build_opener", lambda *handlers: TimeoutOpener())
     assert send_webhook("https://8.8.8.8/hook", "test") is False
     assert notify.notify_ticket_created("", "ORG-A", 1, "Orta", "Yazılım") is False
+
+
+def test_is_blocked_ip_handles_ipv6_zone_and_ipv4_mapped():
+    assert notify._is_blocked_ip("fe80::1%eth0") is True
+    assert notify._is_blocked_ip("::ffff:169.254.169.254") is True
+    assert notify._is_blocked_ip("8.8.8.8") is False

@@ -3,52 +3,49 @@ import time
 
 import streamlit as st
 
-from core.config import DEBUG_MODE, SESSION_TIMEOUT_MIN
+from core import config as app_config
 from core.database import init_schema
-from core.security import safe_html, master_key_source
+from core.security import master_key_source, safe_html
 from repositories.platform_repo import (
     get_active_user,
-    seed_demo_data_if_debug,
-    reindex_all_orgs_if_needed,
     purge_expired_data,
+    reindex_all_orgs_if_needed,
+    seed_demo_data_if_debug,
 )
-from repositories.tenant_repo import TenantRepository, AuthorizationError
-from ui.auth_view import render_auth_screen, render_mandatory_gates
-from ui.assistant_view import render_assistant_tab
-from ui.tickets_view import render_tickets_tab
-from ui.knowledge_view import render_knowledge_tab
+from repositories.tenant_repo import AuthorizationError, TenantRepository
 from ui.analytics_view import render_analytics_tab
-from ui.common import flash
+from ui.assistant_view import render_assistant_tab
+from ui.auth_view import render_auth_screen, render_mandatory_gates
+from ui.common import badge, flash, show_flash
+from ui.knowledge_view import render_knowledge_tab
+from ui.theme import APP_SUBTITLE, APP_TITLE, inject_theme_css, render_theme_toggle
+from ui.tickets_view import render_tickets_tab
 
 logger = logging.getLogger("kurumsal_asistan.app")
 
-st.set_page_config(page_title="Akıllı Kurumsal Asistan", page_icon="🛡️", layout="wide", initial_sidebar_state="collapsed")
-
-st.markdown(
-    """
-    <style>
-    .hero-banner { background: linear-gradient(135deg, #0F4C5C 0%, #136F63 100%); color:#fff; padding:1.4rem 1.8rem; border-radius:14px; margin-bottom:1.2rem; }
-    .clean-card { background:#ffffff; color:#1f2937; border:1px solid #e5e7eb; border-radius:12px; padding:1rem 1.2rem; margin-bottom:.9rem; box-shadow:0 1px 3px rgba(0,0,0,.05); }
-    .clean-card code { color:#0F4C5C; }
-    @media (max-width: 640px) { .hero-banner { padding:.9rem 1rem; } .hero-banner h2 { font-size:1.15rem; } }
-    </style>
-    """,
-    unsafe_allow_html=True,
+st.set_page_config(
+    page_title=APP_TITLE,
+    page_icon="🛡️",
+    layout="wide",
+    initial_sidebar_state="collapsed",
 )
 
 
 @st.cache_resource(show_spinner=False)
-def _bootstrap() -> bool:
-    """Süreç başına bir kez: şema, (yalnızca DEBUG) demo veri, arama indeksi geçişi ve süre dolumu temizliği."""
+def _bootstrap(db_path: str) -> bool:
+    """Veritabanı başına bir kez: şema, (yalnızca DEBUG) demo veri, arama indeksi geçişi ve süre dolumu temizliği."""
     init_schema()
-    seed_demo_data_if_debug(DEBUG_MODE)
+    seed_demo_data_if_debug(app_config.DEBUG_MODE)
     reindex_all_orgs_if_needed()
     purge_expired_data()
     return True
 
 
 def _logout(message: str | None = None):
+    dark = bool(st.session_state.get("dark_mode", False))
     st.session_state.clear()
+    if dark:
+        st.session_state["dark_mode"] = True
     if message:
         flash("warning", message)
     st.rerun()
@@ -60,7 +57,7 @@ def _current_user() -> dict | None:
     if not sess:
         return None
     now = time.time()
-    if now - st.session_state.get("_last_active", now) > SESSION_TIMEOUT_MIN * 60:
+    if now - st.session_state.get("_last_active", now) > app_config.SESSION_TIMEOUT_MIN * 60:
         _logout("Hareketsizlik nedeniyle oturumunuz kapatıldı.")
     fresh = get_active_user(sess["org_id"], sess["username"])
     if fresh is None:
@@ -77,13 +74,114 @@ def _safe(render_fn, *args):
         st.error(f"⛔ {exc}")
     except (ValueError, LookupError) as exc:
         st.error(str(exc))
-    except Exception:   # noqa: BLE001 — ayrıntı kullanıcıya sızdırılmaz, sunucu loguna yazılır
+    except Exception:  # noqa: BLE001 — ayrıntı kullanıcıya sızdırılmaz, sunucu loguna yazılır
         logger.exception("Beklenmeyen arayüz hatası")
         st.error("Beklenmeyen bir hata oluştu. Sorun sürerse sistem yöneticinize bildirin.")
 
 
+def _render_top_bar(user: dict, repo: TenantRepository):
+    role_tone = "info" if user["role"] == "Yönetici" else ("guide" if user["role"] == "Uzman" else "neutral")
+    c_brand, c_guide, c_theme, c_refresh, c_acc, c_out = st.columns(
+        [4.2, 0.95, 0.9, 0.85, 1.05, 0.85],
+        gap="small",
+        vertical_alignment="center",
+    )
+    with c_brand:
+        badges_html = f'{badge(user["role"], role_tone)} {badge(user["org_id"], "neutral")}'
+        st.markdown(
+            f"""
+            <div class="app-brand">
+                <div class="app-logo">🛡️</div>
+                <div class="app-brand-text">
+                    <div class="app-brand-title-row">
+                        <span class="app-org-name">{safe_html(user['org_name'])}</span>
+                        {badges_html}
+                    </div>
+                    <div class="app-portal-sub">{safe_html(APP_TITLE)} · {safe_html(user['full_name'])}</div>
+                </div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+    with c_guide:
+        with st.popover("❓ Kılavuz", width="stretch"):
+            st.markdown(
+                """
+                <div class="guide-list">
+                    <div class="guide-item"><b>1. Sorunu Bildir:</b> Hata görseli veya metnini Asistan sekmesine girin; kişisel alanları siyah kutu ile sansürleyin.</div>
+                    <div class="guide-item"><b>2. Kılavuz &amp; YZ Analizi:</b> Önce kurum içi onaylı kılavuzlar taranır, eşleşme yoksa genel öneri şeffaf etiketle sunulur.</div>
+                    <div class="guide-item"><b>3. Uzmana Aktar:</b> Sorun çözülmezse tek tıkla şifreli kayıt açıp Destek Kayıtları sekmesinden takip edin.</div>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+    with c_theme:
+        render_theme_toggle(key="hdr_dark_mode")
+    with c_refresh:
+        if st.button("🔄 Yenile", key="hdr_refresh", width="stretch", help="Verileri yenile"):
+            st.rerun()
+    with c_acc:
+        with st.popover("👤 Hesabım", width="stretch"):
+            kvkk_raw = str(user.get("kvkk_accepted_at") or "").replace("T", " ").replace("Z", "")
+            kvkk_status = f"Alındı ({kvkk_raw[:16]})" if len(kvkk_raw) >= 16 else ("Alındı" if kvkk_raw else "Bekliyor")
+            quota_text = "-"
+            for attr_name in ("get_quota_status", "get_token_quota_status", "get_daily_quota_status"):
+                if hasattr(repo, attr_name):
+                    try:
+                        qs = getattr(repo, attr_name)()
+                        if isinstance(qs, dict):
+                            quota_text = f"{int(qs.get('used', 0)):,} / {int(qs.get('limit', 0)):,} token"
+                            break
+                    except Exception:
+                        pass
+            if quota_text == "-":
+                limit_val = getattr(
+                    app_config,
+                    "DAILY_TOKEN_QUOTA",
+                    getattr(app_config, "ORG_DAILY_TOKEN_QUOTA", getattr(app_config, "DAILY_TOKEN_LIMIT", 100000)),
+                )
+                used_val = 0
+                for u_attr in ("get_daily_token_usage", "get_today_tokens"):
+                    if hasattr(repo, u_attr):
+                        try:
+                            used_val = int(getattr(repo, u_attr)())
+                            break
+                        except Exception:
+                            pass
+                quota_text = f"{used_val:,} / {int(limit_val):,} token"
+            st.markdown(
+                f"""
+                <div class="sec-head"><p class="sec-head-title">Hesap Bilgilerim</p></div>
+                <div class="profile-card">
+                    <div class="profile-row"><span class="profile-label">Ad Soyad</span><span class="profile-val">{safe_html(user['full_name'])}</span></div>
+                    <div class="profile-row"><span class="profile-label">Kullanıcı</span><span class="profile-val">@{safe_html(user['username'])}</span></div>
+                    <div class="profile-row"><span class="profile-label">Rol</span><span class="profile-val">{safe_html(user['role'])}</span></div>
+                    <div class="profile-row"><span class="profile-label">Kurum</span><span class="profile-val">{safe_html(user['org_name'])} ({safe_html(user['org_id'])})</span></div>
+                    <div class="profile-row"><span class="profile-label">KVKK Onayı</span><span class="profile-val">{safe_html(kvkk_status)}</span></div>
+                    <div class="profile-row"><span class="profile-label">Oturum Zaman Aşımı</span><span class="profile-val">{int(app_config.SESSION_TIMEOUT_MIN)} dk</span></div>
+                    <div class="profile-row"><span class="profile-label">Kurum Günlük AI Kotası</span><span class="profile-val">{safe_html(quota_text)}</span></div>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+            old_p = st.text_input("Mevcut Parola", type="password", key="acc_old")
+            new_p = st.text_input("Yeni Parola", type="password", key="acc_new")
+            if st.button("Parolayı Değiştir", key="acc_save", type="primary", width="stretch"):
+                ok, msg = repo.change_own_password(old_p, new_p)
+                (st.success if ok else st.error)(msg)
+    with c_out:
+        if st.button("🚪 Çıkış", key="hdr_logout", width="stretch"):
+            repo.log_audit("LOGOUT")
+            _logout()
+
+    st.markdown('<div class="app-header-line"></div>', unsafe_allow_html=True)
+
+
 def main():
-    _bootstrap()
+    inject_theme_css()
+    _bootstrap(str(app_config.DB_PATH))
+    show_flash("global")
+
     user = _current_user()
     if user is None:
         render_auth_screen()
@@ -93,29 +191,9 @@ def main():
     if not render_mandatory_gates(user, repo):
         return
 
-    c1, c2 = st.columns([5, 1])
-    with c1:
-        st.markdown(
-            f"""
-            <div class="hero-banner" style="padding:1rem 1.4rem;">
-                <h3 style="margin:0;">🛡️ {safe_html(user['org_name'])}</h3>
-                <p style="margin:.2rem 0 0 0; opacity:.9;">{safe_html(user['full_name'])} • {safe_html(user['role'])} • <code>{safe_html(user['org_id'])}</code></p>
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
-    with c2:
-        if st.button("🚪 Çıkış", use_container_width=True):
-            repo.log_audit("LOGOUT")
-            _logout()
-        with st.popover("🔑 Hesabım", use_container_width=True):
-            old_p = st.text_input("Mevcut Parola", type="password", key="acc_old")
-            new_p = st.text_input("Yeni Parola", type="password", key="acc_new")
-            if st.button("Parolayı Değiştir", key="acc_save"):
-                ok, msg = repo.change_own_password(old_p, new_p)
-                (st.success if ok else st.error)(msg)
+    _render_top_bar(user, repo)
 
-    if user["role"] == "Yönetici" and not DEBUG_MODE and master_key_source() == "file":
+    if user["role"] == "Yönetici" and not app_config.DEBUG_MODE and master_key_source() == "file":
         st.warning(
             "⚠️ Ana şifreleme anahtarı veritabanıyla aynı diskte dosyada tutuluyor. Canlı ortamda "
             "`MASTER_ENCRYPTION_KEYS` ortam değişkenini kullanın ve anahtarın yedeğini ayrı saklayın."
@@ -123,18 +201,38 @@ def main():
 
     if user["role"] == "Yönetici":
         tabs = st.tabs(["🤖 Asistan", "🎫 Destek Kayıtları", "📊 Raporlar", "⚙️ Yönetim"])
-        _safe_tabs = [(tabs[0], render_assistant_tab), (tabs[1], render_tickets_tab),
-                      (tabs[2], render_analytics_tab), (tabs[3], render_knowledge_tab)]
+        _safe_tabs = [
+            (tabs[0], render_assistant_tab),
+            (tabs[1], render_tickets_tab),
+            (tabs[2], render_analytics_tab),
+            (tabs[3], render_knowledge_tab),
+        ]
     elif user["role"] == "Uzman":
         tabs = st.tabs(["🤖 Asistan", "🎫 Uzman Kuyruğu", "📊 Raporlar"])
-        _safe_tabs = [(tabs[0], render_assistant_tab), (tabs[1], render_tickets_tab), (tabs[2], render_analytics_tab)]
+        _safe_tabs = [
+            (tabs[0], render_assistant_tab),
+            (tabs[1], render_tickets_tab),
+            (tabs[2], render_analytics_tab),
+        ]
     else:
         tabs = st.tabs(["🤖 Asistan", "🎫 Kayıtlarım"])
-        _safe_tabs = [(tabs[0], render_assistant_tab), (tabs[1], render_tickets_tab)]
+        _safe_tabs = [
+            (tabs[0], render_assistant_tab),
+            (tabs[1], render_tickets_tab),
+        ]
 
     for tab, fn in _safe_tabs:
         with tab:
             _safe(fn, user, repo)
+
+    st.markdown(
+        f"""
+        <div class="slim-footer">
+            🔒 <b>KVKK &amp; Kurumsal Güvenlik:</b> {safe_html(APP_SUBTITLE)} · Hassas veriler AES-GCM ile şifrelenir, görsel EXIF verileri otomatik temizlenir.
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
 
 main()

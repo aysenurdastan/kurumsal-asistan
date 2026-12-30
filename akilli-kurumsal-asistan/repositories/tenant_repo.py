@@ -7,8 +7,8 @@ import hashlib
 import re
 from datetime import datetime, timedelta, timezone
 
-from core.config import CACHE_TTL_HOURS, PER_USER_HOURLY_LIMIT, KVKK_VERSION
-from core.database import db_connection, utc_now_iso
+from core.config import CACHE_TTL_HOURS, PER_USER_HOURLY_LIMIT, KVKK_VERSION, clean_api_key, clean_model_name
+from core.database import db_connection, utc_now_iso, get_meta, set_meta
 from core.security import (
     unwrap_org_dek,
     encrypt_with_dek,
@@ -252,29 +252,63 @@ class TenantRepository:
         self.log_audit("KVKK_DATA_DELETED", f"Silinen kullanıcı: {anon}")
 
     # ------------------------------------------------------------------ kurum AI ayarları, kota
-    def update_org_ai_settings(self, api_key: str | None, daily_quota: int, clear_key: bool = False):
+    def update_org_ai_settings(
+        self,
+        api_key: str | None,
+        daily_quota: int,
+        clear_key: bool = False,
+        model_name: str | None = None,
+    ):
         """api_key boş/None ise mevcut anahtar korunur; clear_key=True ise silinir."""
         self._require_roles(("Yönetici",))
         quota = max(1, min(int(daily_quota), 100000))
+        cleaned_key = clean_api_key(api_key)
         with db_connection(self.db_path) as conn:
             if clear_key:
                 conn.execute("UPDATE organizations SET encrypted_api_key = '' WHERE org_id = ?", (self.org_id,))
-            elif api_key and api_key.strip():
+                set_meta(conn, f"ai_last_status:{self.org_id}", "")
+            elif cleaned_key:
                 conn.execute(
                     "UPDATE organizations SET encrypted_api_key = ? WHERE org_id = ?",
-                    (encrypt_with_dek(self._dek, api_key.strip()), self.org_id),
+                    (encrypt_with_dek(self._dek, cleaned_key), self.org_id),
                 )
+                set_meta(conn, f"ai_last_status:{self.org_id}", "")
+            if model_name is not None:
+                cleaned_model = clean_model_name(model_name, default="") if model_name.strip() else ""
+                set_meta(conn, f"ai_model:{self.org_id}", cleaned_model)
+                set_meta(conn, f"ai_last_status:{self.org_id}", "")
             conn.execute("UPDATE organizations SET daily_quota = ? WHERE org_id = ?", (quota, self.org_id))
-        self.log_audit("ORG_AI_SETTINGS_UPDATED", f"Kota: {quota}, anahtar silindi: {clear_key}, anahtar güncellendi: {bool(api_key and api_key.strip())}")
+        if clear_key or cleaned_key or model_name is not None:
+            self.clear_org_cache()
+        self.log_audit(
+            "ORG_AI_SETTINGS_UPDATED",
+            f"Kota: {quota}, anahtar silindi: {clear_key}, anahtar güncellendi: {bool(cleaned_key)}",
+        )
 
     def get_org_ai_settings(self) -> dict:
         with db_connection(self.db_path) as conn:
             row = conn.execute(
                 "SELECT encrypted_api_key, daily_quota FROM organizations WHERE org_id = ?", (self.org_id,)
             ).fetchone()
-        key = decrypt_with_dek(self._dek, row["encrypted_api_key"], fallback="") if row and row["encrypted_api_key"] else ""
+            model_override = get_meta(conn, f"ai_model:{self.org_id}", "")
+            last_status = get_meta(conn, f"ai_last_status:{self.org_id}", "")
+        raw_key = decrypt_with_dek(self._dek, row["encrypted_api_key"], fallback="") if row and row["encrypted_api_key"] else ""
+        key = clean_api_key(raw_key)
         hint = f"…{key[-4:]}" if len(key) >= 8 else ("(tanımlı)" if key else "")
-        return {"api_key": key, "api_key_hint": hint, "daily_quota": row["daily_quota"]}
+        return {
+            "api_key": key,
+            "api_key_hint": hint,
+            "daily_quota": row["daily_quota"],
+            "model_override": model_override,
+            "last_ai_status": last_status,
+        }
+
+    def set_ai_connection_status(self, ok: bool, message: str, model_used: str = ""):
+        """Son AI bağlantı durumunu (tek satır Türkçe teşhis) yönetici ekranı için kaydeder."""
+        state = "OK" if ok else "ERR"
+        clean_msg = re.sub(r"[\r\n|]+", " ", (message or "").strip())[:240]
+        with db_connection(self.db_path) as conn:
+            set_meta(conn, f"ai_last_status:{self.org_id}", f"{state}|{utc_now_iso()}|{model_used}|{clean_msg}")
 
     def set_webhook_url(self, url: str):
         from services.notify_service import validate_webhook_url   # yerel import: döngüyü önler
@@ -338,7 +372,7 @@ class TenantRepository:
     def add_knowledge_chunks(self, source_name: str, chunks: list[str], replace: bool = True) -> int:
         """replace=True: aynı kaynak adı yeniden yüklenince eski sürümün blokları silinir (bayat bilgi kalmaz)."""
         self._require_roles(("Yönetici",))
-        source_name = source_name.strip()[:200]
+        source_name = re.sub(r"[\r\n\x00-\x1f]+", " ", source_name or "").strip()[:200]
         clean_chunks = [c.strip() for c in chunks if len(c.strip()) >= 15]
         if not clean_chunks:
             return 0

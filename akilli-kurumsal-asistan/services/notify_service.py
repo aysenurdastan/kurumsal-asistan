@@ -11,7 +11,10 @@ logger = logging.getLogger("kurumsal_asistan.notify")
 
 
 def _is_blocked_ip(ip_str: str) -> bool:
-    ip = ipaddress.ip_address(ip_str)
+    clean = ip_str.split("%", 1)[0]
+    ip = ipaddress.ip_address(clean)
+    if getattr(ip, "ipv4_mapped", None) is not None:
+        ip = ip.ipv4_mapped
     return (
         not ip.is_global or ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved
         or ip.is_multicast or ip.is_unspecified

@@ -241,7 +241,9 @@ def seed_demo_data_if_debug(debug_enabled: bool, db_path: str | None = None):
     from services.rag_service import smart_chunk_document   # döngüsel import'u önlemek için yerel import
 
     repo = TenantRepository("DEMO-KURUM", "yonetici1", "Yönetici", db_path=db_path)
-    guide_path = os.path.join("docs", "ornek_kurumsal_kilavuz.txt")
+    guide_path = os.path.join(
+        os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "docs", "ornek_kurumsal_kilavuz.txt"
+    )
     if os.path.exists(guide_path):
         with open(guide_path, "r", encoding="utf-8") as f:
             repo.add_knowledge_chunks("ornek_kurumsal_kilavuz.txt", smart_chunk_document(f.read()))

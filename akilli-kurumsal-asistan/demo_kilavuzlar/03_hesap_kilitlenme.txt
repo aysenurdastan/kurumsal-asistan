@@ -1,0 +1,10 @@
+# [KILAVUZ-YETKI-03] 5 Hatalı Giriş Sonrası 15 Dakika Hesap Kilitlenmesi
+Kategori: Yetki | Öncelik: Orta
+
+Belirti: Kurumsal portal veya bilgisayar oturumunda art arda 5 kez hatalı parola girildiğinde sistem güvenliği gereği hesap 15 dakika süreyle otomatik kilitlenir.
+
+Çözüm Adımları:
+1. Üst üste yeni giriş denemesi yapmayın; güvenlik kilidi 15 dakikalık bekleme süresi sonunda otomatik olarak açılır.
+2. Klavyede Caps Lock (Büyük Harf) tuşunun ve Türkçe/İngilizce klavye düzeninin doğru seçili olduğunu kontrol edin.
+3. Acil işlem gerekiyorsa Kurum Yöneticinizden "Yönetim > Personel > Kilidi Aç" adımıyla anında kilit açma veya geçici parola sıfırlama talep edin.
+4. Geçici parola verildiyse ilk girişte en az 8 karakterli (büyük/küçük harf ve rakam içeren) yeni parolanızı belirleyin.
